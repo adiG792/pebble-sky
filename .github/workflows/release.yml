@@ -1,0 +1,135 @@
+# Builds the downloads. A tag like v0.10.0 also publishes them as a release.
+# Started by hand, it only builds, and the files stay with the run.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build · ${{ matrix.name }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mac-arm64, os: macos-latest }
+          - { name: mac-x64, os: macos-15-intel }
+          - { name: win-x64, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: The tag must match the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$TAG" = "v$(node -p 'require("./package.json").version')"
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: servers
+        with:
+          path: vendor
+          key: servers-${{ matrix.name }}-${{ hashFiles('scripts/whisper.js', 'scripts/llama.js', 'scripts/native-build.js', 'packaging/servers/*', 'app/whisper.js') }}
+      - name: Build the speech and local AI servers
+        run: npm run servers
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.servers.outputs.cache-hit != 'true'
+        with:
+          path: vendor
+          key: ${{ steps.servers.outputs.cache-primary-key }}
+      - name: Build the app
+        run: npx electron-builder --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Check that the Mac app is sealed and starts
+        if: runner.os == 'macOS'
+        run: |
+          app=$(echo dist/mac*/"Pebble Sky.app")
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/Pebble Sky" & pid=$!
+          sleep 15
+          kill -0 $pid
+          kill $pid
+      - name: Check that the Windows app starts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process "dist/win-unpacked/Pebble Sky.exe" -PassThru
+          Start-Sleep 15
+          if ($app.HasExited) { throw "The app closed by itself." }
+          Stop-Process -Id $app.Id -Force
+      - name: Check that Bob is in the app
+        shell: bash
+        run: |
+          asar=$(find dist -name app.asar | head -n 1)
+          npm start -- scripts/check-bob.js "$asar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/Pebble-Sky-*.dmg
+            dist/Pebble-Sky-*.zip
+            dist/Pebble-Sky-*-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  hub:
+    name: Build · hub
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pack the hub and check that it runs without installing anything
+        run: |
+          name="Pebble-Sky-$(node -p 'require("./package.json").version')-hub"
+          mkdir -p "$name/bin" "$name/app"
+          cp bin/pebble-sky-hub.js "$name/bin/"
+          cp app/cli.js "$name/app/"
+          cp LICENSE "$name/"
+          cp docs/hub.md "$name/README.md"
+          node "$name/bin/pebble-sky-hub.js" --help
+          zip -r "$name.zip" "$name"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub
+          path: Pebble-Sky-*-hub.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [build, hub]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd files
+          sha256sum Pebble-Sky-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Pebble Sky ${TAG#v}" --notes-file ../docs/release-notes.md \
+            Pebble-Sky-* SHA256SUMS.txt

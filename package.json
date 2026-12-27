@@ -1,0 +1,199 @@
+{
+  "name": "pebble-sky",
+  "productName": "Pebble Sky",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Say it or type it, and your computer does it",
+  "author": "Pebble Sky contributors",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "cli": "node bin/pebble-sky-cli.js",
+    "test": "node --test",
+    "pack": "npm run servers && electron-builder --dir --config.appId=app.pebble.sky.dev --config.mac.extendInfo.CFBundleDisplayName=\"Pebble Dev\"",
+    "dist": "npm run servers && electron-builder",
+    "servers": "node scripts/whisper.js && node scripts/llama.js && node scripts/windows-helper.js",
+    "servers:arm64": "node scripts/whisper.js --arm64 && node scripts/llama.js --arm64",
+    "whisper": "node scripts/whisper.js",
+    "test:whisper": "node scripts/check-whisper.js",
+    "test:llama": "node scripts/check-llama.js",
+    "smoke:browser": "node scripts/run-window.js browser-smoke",
+    "smoke": "node scripts/start.js scripts/smoke.js",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never --config.appImage.artifactName='Pebble-Sky-${version}-linux-x64.${ext}' && electron-builder --linux tar.gz --x64 --publish never",
+    "check": "prettier --check app bin examples scripts test package.json && node --test",
+    "hub": "node bin/pebble-sky-hub.js"
+  },
+  "build": {
+    "appId": "app.pebble.sky",
+    "files": [
+      "app/**",
+      "assets/**",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+    ],
+    "npmRebuild": false,
+    "publish": null,
+    "mac": {
+      "extraResources": [
+        {
+          "from": "vendor/whisper/mac-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/llama/mac-${arch}",
+          "to": "llama",
+          "filter": [
+            "llama-server",
+            "LICENSE"
+          ]
+        }
+      ],
+      "target": [
+        "zip",
+        "dmg"
+      ],
+      "hardenedRuntime": false,
+      "signIgnore": [
+        "\\.(pak|bin|dat|car|asar|icns)$"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Pebble listens while voice control is active.",
+        "NSLocalNetworkUsageDescription": "Pebble Sky talks to your Raspberry Pi, your own server and your devices at home."
+      },
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-win32-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ],
+      "identity": "-",
+      "notarize": false
+    },
+    "win": {
+      "extraResources": [
+        {
+          "from": "vendor/whisper/win-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server.exe",
+            "whisper-server-compat.exe",
+            "whisper-server-arm64.exe",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/llama/win-${arch}",
+          "to": "llama",
+          "filter": [
+            "llama-server.exe",
+            "llama-server-arm64.exe",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/controls/win-${arch}",
+          "to": "controls",
+          "filter": [
+            "pebble-sky-controls.exe"
+          ]
+        }
+      ],
+      "signExts": [
+        ".node",
+        "dxcompiler.dll",
+        "ffmpeg.dll",
+        "_wer.dll",
+        "vk_swiftshader.dll",
+        "vulkan-1.dll"
+      ],
+      "target": [
+        "zip",
+        "nsis"
+      ],
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-darwin-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ]
+    },
+    "icon": "assets/icon.png",
+    "afterPack": "./scripts/verify-package.js",
+    "linux": {
+      "asarUnpack": [
+        "app/gnome-portal.py",
+        "app/pipewire.py"
+      ],
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Utility",
+      "executableName": "pebble-sky",
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/koffi/**",
+        "!node_modules/@koromix/**"
+      ],
+      "extraResources": [
+        "packaging/omarchy/pebble-sky.lua",
+        "assets/icon.png"
+      ]
+    },
+    "artifactName": "Pebble-Sky-${version}-${os}-${arch}.${ext}",
+    "extraResources": [
+      "LICENSE"
+    ],
+    "compression": "normal",
+    "toolsets": {
+      "nsis": "0.0.0"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "packElevateHelper": false,
+      "artifactName": "Pebble-Sky-${version}-win-${arch}-Setup.exe"
+    }
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@resvg/resvg-js": "^2.6.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "marked": "18.4.1",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "koffi": "^3.5.0",
+    "tesseract-wasm": "0.11.0",
+    "three": "^0.186.1",
+    "ws": "^8.23.2"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "@electron/asar": "$@electron/asar",
+    "tar": "8.1.8",
+    "minimatch@>=7": "11.0.13",
+    "semver@7": "7.8.6",
+    "plist": "5.0.1"
+  },
+  "homepage": "https://github.com/adiG792/pebble-sky",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adiG792/pebble-sky.git"
+  },
+  "bugs": "https://github.com/adiG792/pebble-sky/issues"
+}

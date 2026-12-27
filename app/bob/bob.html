@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:;"
+    />
+    <title>Bob</title>
+    <link rel="stylesheet" href="bob.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../../node_modules/three/build/three.module.js",
+          "three/addons/": "./three/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="dock">
+      <div id="left-slot">
+        <div id="focus" hidden></div>
+      </div>
+      <div id="bob-wrap" title="Ask Pebble">
+        <canvas id="stage"></canvas>
+        <span id="ring" class="idle" aria-hidden="true"></span>
+      </div>
+      <div id="right-slot">
+        <div id="bubble" hidden></div>
+      </div>
+    </div>
+    <script type="module" src="bob.js"></script>
+  </body>
+</html>

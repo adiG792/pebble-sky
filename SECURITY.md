@@ -1,0 +1,24 @@
+# Security
+
+Pebble Sky sees your screen and can click and type, so please report problems with
+care.
+
+**[Report a vulnerability privately](https://github.com/adiG792/pebble-sky/security/advisories/new).**
+Include the version, your system and steps with made-up data. Leave out keys,
+recordings and pictures of your own screen. Fixes go into the latest release.
+
+Good things to report: a way around a question Pebble should ask, input after Stop,
+data sent somewhere the README doesn't mention, a way into the device or hub
+connection, or a download that differs from its checksum.
+
+## Before you let it act
+
+An AI can misread a request, choose the wrong button, or follow instructions hidden
+in a web page. Pebble checks actions on your computer and asks before important
+ones, but it can't know the result of every click.
+
+- Watch it work, and close windows it shouldn't see.
+- Press Escape, or Stop, to end everything. What was already clicked stays.
+- Only connect a server you trust to see your screen.
+- Only turn on devices or the hub on a network you trust. Neither connection is
+  encrypted.

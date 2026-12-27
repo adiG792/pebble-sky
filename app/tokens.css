@@ -1,0 +1,66 @@
+/* Pebble Sky — modern obsidian-black glass theme matching Bob. */
+:root {
+  --color-text: #f8fafc;
+  --color-text-2: #cbd5e1e6;
+  --color-text-3: #94a3b8cc;
+  --color-on-light: #0a0c10;
+  --color-surface-top: #14161df2;
+  --color-surface-bottom: #090a0ef7;
+  --color-surface-solid: #101218;
+  --color-well: #050609d9;
+  --color-line: #ffffff1a;
+  --color-fill: #ffffff12;
+  --color-fill-hover: #ffffff24;
+  --color-primary: #f8fafc;
+  --color-accent: #8b5cf6;
+  --color-sky: #a78bfa;
+  --color-ice: #c4b5fd;
+  --color-indigo: #6366f1;
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-stop: #fb7185;
+  --color-shadow: #000000d9;
+  --color-glow: #8b5cf655;
+  --color-outline: #ffffff66;
+  --color-off: #475569;
+  --color-key-face: #e2e8f0;
+  --color-key-side: #64748b;
+  --color-daylight: #f1f5f9;
+  --color-on-light-2: #334155;
+  --size-display: 36px;
+  --size-title: 26px;
+  --size-heading: 17px;
+  --size-lead: 16px;
+  --size-body: 15px;
+  --size-label: 14px;
+  --size-caption: 13px;
+  --size-system: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 40px;
+  --radius-window: 24px;
+  --radius-sheet: 22px;
+  --radius-card: 18px;
+  --radius-tile: 14px;
+  --radius-control: 10px;
+  --radius-small: 7px;
+  --radius-pill: 999px;
+  --motion-quick: 180ms;
+  --motion-move: 360ms;
+  --motion-arrive: 650ms;
+  --motion-climb: 1400ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.win {
+  --radius-window: 10px;
+  --radius-sheet: 14px;
+  --radius-card: 10px;
+  --radius-tile: 8px;
+  --radius-control: 6px;
+  --radius-small: 4px;
+  --radius-pill: 8px;
+}

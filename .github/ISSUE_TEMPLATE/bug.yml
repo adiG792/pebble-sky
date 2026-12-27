@@ -1,0 +1,41 @@
+name: Something doesn't work
+description: A problem with Pebble Sky
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you ask for, what did Pebble do, and what did you expect? Please leave out private pictures and keys.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your computer
+      placeholder: macOS 27.3 on Apple silicon, or Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Pebble Sky version
+      description: At the bottom of the settings, next to More.
+      placeholder: 0.10.0
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Your AI
+      options:
+        - ChatGPT
+        - Claude Code
+        - Antigravity
+        - Muse
+        - API key
+        - Own server or hub
+        - On this computer
+        - It happens without an AI
+    validations:
+      required: true

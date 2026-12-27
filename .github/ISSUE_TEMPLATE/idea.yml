@@ -1,0 +1,11 @@
+name: An idea
+description: Something Pebble Sky could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Tell us about the task more than about the feature.
+    validations:
+      required: true
