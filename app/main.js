@@ -126,7 +126,7 @@ const { runSystem } = require("./system");
 const { browsers } = require("./web");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
-const { serviceName, isLive } = require("./ai");
+const { cliTools, serviceName, isLive } = require("./ai");
 const { Hotkey, labels } = require("./hotkey");
 const { useConnectorFolder, installConnector } = require("./connector");
 const codex = require("./codex");
@@ -1177,8 +1177,10 @@ handle("connect", async (choice) => {
     model !== config.models?.custom;
   if (cli.isCli(connection) && !same) {
     const problem = await checkCli(connection, model);
-    if (request !== connectionRequest || original !== config) return null;
+    if (request !== connectionRequest) return null;
     if (problem) throw Error(tr(problem.text, problem.values));
+    // Keep settings and setup progress saved during the check.
+    if (config !== original) next = prepare();
   }
   if (
     checkModel ||
@@ -3612,6 +3614,11 @@ const links = {
 };
 handle("getKey", (id) => {
   if (Object.hasOwn(links, id)) return shell.openExternal(links[id]);
+});
+handle("copyInstall", (id) => {
+  const tool = cliTools.find((t) => t.id === id);
+  if (!tool) return;
+  return clipboard.writeText(tool.install[windows ? "windows" : "unix"]);
 });
 ipcMain.on("resize", (event, width, height) => {
   if (

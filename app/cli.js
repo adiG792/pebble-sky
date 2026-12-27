@@ -58,7 +58,8 @@ function folders(env = process.env) {
     ...(windows
       ? [
           join(local, "agy", "bin"),
-          join(local, "muse", "bin"),
+          join(local, "Programs", "muse"),
+          join(local, "Microsoft", "WinGet", "Links"),
           join(env.APPDATA || join(home, "AppData", "Roaming"), "npm"),
         ]
       : [
@@ -509,6 +510,10 @@ const agyEffort = { quick: "low", careful: "high" };
 class Agy extends Engine {
   open(how) {
     const folder = this.folder();
+    // Its rules have no drive letter, and slashes like everywhere else.
+    const allowed = windows
+      ? folder.replace(/^[a-z]:/i, "").replaceAll("\\", "/")
+      : folder;
     const known = Object.hasOwn(agyEffort, how);
     const program = this.start([
       ...["--input-format", "stream-json", "--output-format", "stream-json"],
@@ -518,7 +523,7 @@ class Agy extends Engine {
       "--settings",
       JSON.stringify({
         permissions: {
-          allow: [`read_file(${folder}/*)`],
+          allow: [`read_file(${allowed}/*)`],
           deny: [
             "command(*)",
             "write_file(*)",

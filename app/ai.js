@@ -191,6 +191,11 @@ const cliTools = [
     name: "Claude",
     plan: "Uses the Claude plan you’re signed in to",
     guide: "claudeCode",
+    install: {
+      windows: "irm https://claude.ai/install.ps1 | iex",
+      unix: "curl -fsSL https://claude.ai/install.sh | bash",
+    },
+    login: "claude",
     models: [
       ["quick", "Sonnet", "Answers in about a second, and clicks precisely."],
       ["careful", "Opus", "Better at long tasks. Uses more of your plan."],
@@ -201,6 +206,11 @@ const cliTools = [
     name: "Antigravity",
     plan: "Uses the Google plan you’re signed in to",
     guide: "antigravity",
+    install: {
+      windows: "irm https://antigravity.google/cli/install.ps1 | iex",
+      unix: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+    },
+    login: "agy login",
     models: [
       ["quick", "Quick", "Clicks precisely, but takes several seconds."],
       ["careful", "Careful", "Thinks longer. Uses more of your plan."],
@@ -211,6 +221,11 @@ const cliTools = [
     name: "Muse",
     plan: "Uses the Meta account you’re signed in to",
     guide: "museCode",
+    install: {
+      windows: "irm https://dev.meta.ai/install.ps1 | iex",
+      unix: "curl -fsSL https://dev.meta.ai/install.sh | bash",
+    },
+    login: "muse login",
     models: [
       ["quick", "Quick", "Uses the model chosen in Muse."],
       ["careful", "Careful", "Thinks longer. Uses more of your plan."],

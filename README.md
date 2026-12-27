@@ -24,9 +24,9 @@
 
 | Your computer | Download |
 |---|---|
-| **Mac** with Apple silicon (M1 or later) | [`Pebble-Sky-0.10.0-mac-arm64.dmg`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.0/Pebble-Sky-0.10.0-mac-arm64.dmg) |
-| **Mac** with Intel | [`Pebble-Sky-0.10.0-mac-x64.dmg`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.0/Pebble-Sky-0.10.0-mac-x64.dmg) |
-| **Windows** | [`Pebble-Sky-0.10.0-win-x64-Setup.exe`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.0/Pebble-Sky-0.10.0-win-x64-Setup.exe) |
+| **Mac** with Apple silicon (M1 or later) | [`Pebble-Sky-0.10.1-mac-arm64.dmg`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.1/Pebble-Sky-0.10.1-mac-arm64.dmg) |
+| **Mac** with Intel | [`Pebble-Sky-0.10.1-mac-x64.dmg`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.1/Pebble-Sky-0.10.1-mac-x64.dmg) |
+| **Windows** | [`Pebble-Sky-0.10.1-win-x64-Setup.exe`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.1/Pebble-Sky-0.10.1-win-x64-Setup.exe) |
 
 You need macOS 13 or later, or Windows 10 or 11.
 The [release page](https://github.com/adiG792/pebble-sky/releases/latest) also has

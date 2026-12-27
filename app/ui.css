@@ -482,6 +482,21 @@ button.ln:disabled {
 .chips button:hover {
   background: var(--color-fill-hover);
 }
+.chips [aria-pressed="true"] {
+  background: var(--color-fill-hover);
+  box-shadow: inset 0 0 0 1px var(--color-ice);
+}
+.command {
+  background: var(--color-fill);
+  border-radius: var(--radius-tile);
+  color: var(--color-text);
+  display: block;
+  font-size: var(--size-label);
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+  padding: 9px 13px;
+  user-select: text;
+}
 .tip {
   color: var(--color-text-2);
   font-size: var(--size-caption);

@@ -1,4 +1,5 @@
-Say it or type it, and your computer does it. This is the first public release.
+Say it or type it, and your computer does it.
+What changed is in the [changelog](https://github.com/adiG792/pebble-sky/blob/main/CHANGELOG.md).
 
 **Which file?**
 

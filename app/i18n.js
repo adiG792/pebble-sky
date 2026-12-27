@@ -35,6 +35,12 @@ const korean = {
     "이미 있는 로그인으로 요청하므로 입력할 키가 없습니다.",
   "Install one and sign in to it in a terminal. Then come back here.":
     "하나를 설치하고 터미널에서 로그인한 다음 여기로 돌아오세요.",
+  Copy: "복사",
+  Copied: "복사됨",
+  "Paste this into PowerShell. Then open a new PowerShell and sign in with: {command}":
+    "PowerShell에 붙여넣으세요. 그런 다음 PowerShell을 새로 열고 {command}(으)로 로그인하세요",
+  "Paste this into a terminal. Then open a new one and sign in with: {command}":
+    "터미널에 붙여넣으세요. 그런 다음 새 터미널을 열고 {command}(으)로 로그인하세요",
   "How to install": "설치 방법",
   "Uses the Claude plan you’re signed in to":
     "로그인된 Claude 요금제를 사용합니다",
@@ -1176,6 +1182,12 @@ const simplifiedChinese = {
     "Pebble 使用你已有的登录来提问，所以不需要输入密钥。",
   "Install one and sign in to it in a terminal. Then come back here.":
     "安装其中一个并在终端中登录，然后回到这里。",
+  Copy: "复制",
+  Copied: "已复制",
+  "Paste this into PowerShell. Then open a new PowerShell and sign in with: {command}":
+    "粘贴到 PowerShell 中。然后打开新的 PowerShell，用此命令登录：{command}",
+  "Paste this into a terminal. Then open a new one and sign in with: {command}":
+    "粘贴到终端中。然后打开新的终端，用此命令登录：{command}",
   "How to install": "如何安装",
   "Uses the Claude plan you’re signed in to": "使用你已登录的 Claude 套餐",
   "Uses the Google plan you’re signed in to": "使用你已登录的 Google 套餐",
@@ -2259,6 +2271,12 @@ const traditionalChinese = {
     "Pebble 使用你已有的登入來提問，所以不需要輸入金鑰。",
   "Install one and sign in to it in a terminal. Then come back here.":
     "安裝其中一個並在終端機中登入，然後回到這裡。",
+  Copy: "複製",
+  Copied: "已複製",
+  "Paste this into PowerShell. Then open a new PowerShell and sign in with: {command}":
+    "貼到 PowerShell 中。然後開啟新的 PowerShell，用此指令登入：{command}",
+  "Paste this into a terminal. Then open a new one and sign in with: {command}":
+    "貼到終端機中。然後開啟新的終端機，用此指令登入：{command}",
   "How to install": "如何安裝",
   "Uses the Claude plan you’re signed in to": "使用你已登入的 Claude 方案",
   "Uses the Google plan you’re signed in to": "使用你已登入的 Google 方案",

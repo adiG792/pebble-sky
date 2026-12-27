@@ -33,6 +33,7 @@ const heights = {
   mic: 0.12,
   voice: 0.12,
   ai: 0.24,
+  cli: 0.24,
   chatgpt: 0.24,
   local: 0.24,
   key: 0.24,
@@ -53,6 +54,7 @@ const path = () => [
 ];
 const place = {
   voice: "mic",
+  cli: "ai",
   chatgpt: "ai",
   local: "ai",
   key: "ai",
@@ -408,8 +410,11 @@ const screens = {
           ? way(
               "big",
               "terminal",
-              tr("Use {service}", { service: found[0].name }),
-              tr(found[0].plan),
+              tr("Claude, Antigravity or Muse"),
+              tr("Found on {computer}: {tools}", {
+                computer: here(),
+                tools: found.map((t) => t.name).join(", "),
+              }),
               "cli",
               tr("Ready on {computer}", { computer: here() }),
             )
@@ -502,6 +507,55 @@ const screens = {
     };
     const note = h("div");
     const send = h("div");
+    // How to get one that isn't here, with the command for this computer.
+    const how = h("div", { role: "status" });
+    const chips = missing.map((t) =>
+      h(
+        "button",
+        { onclick: () => explain(t), "aria-pressed": "false" },
+        t.name,
+      ),
+    );
+    const explain = (tool) => {
+      chips.forEach((chip, i) =>
+        chip.setAttribute("aria-pressed", String(missing[i] === tool)),
+      );
+      const win = prefs.platform === "win32";
+      const copied = h(
+        "button",
+        {
+          onclick: async () => {
+            await sky.invoke("copyInstall", tool.id);
+            copied.textContent = tr("Copied");
+          },
+        },
+        tr("Copy"),
+      );
+      how.replaceChildren(
+        h("code.command", null, tool.install[win ? "windows" : "unix"]),
+        h(
+          ".chips",
+          null,
+          copied,
+          h(
+            "button",
+            { onclick: () => sky.invoke("getKey", tool.guide) },
+            tr("Open the guide"),
+          ),
+        ),
+        h(
+          "p.tip",
+          null,
+          tr(
+            win
+              ? "Paste this into PowerShell. Then open a new PowerShell and sign in with: {command}"
+              : "Paste this into a terminal. Then open a new one and sign in with: {command}",
+            { command: tool.login },
+          ),
+        ),
+      );
+      how.lastChild.scrollIntoView({ block: "end" });
+    };
     const privacy = () =>
       send.replaceChildren(
         safe(
@@ -548,20 +602,14 @@ const screens = {
             ".from",
             null,
             tr("How to install"),
-            h(
-              ".chips",
-              null,
-              ...missing.map((t) =>
-                h(
-                  "button",
-                  { onclick: () => sky.invoke("getKey", t.guide) },
-                  t.name,
-                ),
-              ),
-            ),
+            h(".chips", null, ...chips),
+            how,
           ),
       ),
-      foot(next),
+      foot(
+        chosen && missing.length > 0 && link(tr("Check again"), again),
+        next,
+      ),
     );
   },
   async chatgpt() {

@@ -139,7 +139,9 @@ test("agy may only read the folder with the picture", async (t) => {
   const { permissions } = JSON.parse(
     started[started.indexOf("--settings") + 1],
   );
-  assert.deepEqual(permissions.allow, [`read_file(${engine.place}/*)`]);
+  // On Windows its rules have no drive letter and no backslashes.
+  const place = engine.place.replace(/^[A-Z]:/i, "").replaceAll("\\", "/");
+  assert.deepEqual(permissions.allow, [`read_file(${place}/*)`]);
   assert.ok(permissions.deny.includes("command(*)"));
   assert.deepEqual(fs.readdirSync(engine.place), []);
 });
@@ -243,6 +245,16 @@ test("a tool is found where its installer puts it, or where somebody says", (t) 
   const name = process.platform === "win32" ? "muse.exe" : "muse";
   fs.writeFileSync(path.join(dir, name), "", { mode: 0o755 });
   assert.ok(cli.find("muse", { PATH: dir }));
+  if (process.platform === "win32") {
+    // Where Meta's installer puts it. A running app has the PATH from before.
+    const muse = path.join(dir, "Programs", "muse");
+    fs.mkdirSync(muse, { recursive: true });
+    fs.writeFileSync(path.join(muse, "muse.cmd"), "");
+    assert.deepEqual(cli.find("muse", { LOCALAPPDATA: dir, PATH: "" }), [
+      path.join(muse, "muse.cmd"),
+      [],
+    ]);
+  }
   const own = path.join(dir, name);
   assert.deepEqual(cli.find("claude", { PEBBLE_SKY_CLAUDE: own }), [own, []]);
   assert.equal(cli.find("claude", { PEBBLE_SKY_CLAUDE: own + "x" }), null);

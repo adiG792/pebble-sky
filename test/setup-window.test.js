@@ -807,3 +807,47 @@ test("with no free shortcut, setup names the menu bar on a Mac", () => {
     );
   }
 });
+
+test("connecting an AI from the terminal goes on to the next step", async () => {
+  for (const platform of ["win32", "darwin"]) {
+    const prefs = { platform, clis: ["agy"], provider: "agy", permissions: {} };
+    const page = renderSetup(prefs, (name) =>
+      name === "connect" ? Promise.resolve(prefs) : new Promise(() => {}),
+    );
+    const { h } = page;
+    Object.assign(page, require("../app/ai"), {
+      choices() {},
+      safe() {},
+      h: (...args) => ({ ...h(...args), replaceChildren() {} }),
+    });
+    const steps = () =>
+      page.sent.filter(([name]) => name === "step").map(([, step]) => step);
+    page.emit("go", "cli");
+    assert.equal(page.button.textContent, "Use {service}");
+    // The next page needs more of a window than there is here.
+    await page.button.onclick().catch(() => {});
+    const next = platform === "win32" ? "shortcut" : "access";
+    assert.deepEqual(steps(), ["cli", next]);
+  }
+});
+
+// Each way to connect an AI is a page beside the path. One without a place
+// would lead back to the first page.
+test("every page of setup has a place on the path", () => {
+  const source = require("node:fs").readFileSync(
+    require.resolve("../app/setup.js"),
+    "utf8",
+  );
+  const { runInNewContext } = require("node:vm");
+  const part = (from, to) =>
+    source.slice(source.indexOf(from), source.indexOf(to));
+  const { path, place, heights } = runInNewContext(
+    part("const heights", "function rail") +
+      "; ({ path: path(), place, heights })",
+    { prefs: { platform: "darwin" } },
+  );
+  for (const step of require("../app/setup-window").steps) {
+    assert(path.includes(place[step] || step), step);
+    assert(Number.isFinite(heights[step]), step);
+  }
+});
