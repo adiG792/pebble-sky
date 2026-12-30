@@ -1,5 +1,25 @@
 # Changes
 
+## 0.11.0
+
+- **Pebble checks its work.** After longer tasks it looks once more before it says
+  it's done. If a part is missing, it does that part. If it can't tell from the
+  screen, it says so. Settings › More › Longer tasks changes when it checks. It
+  works with Claude Code, Antigravity, Muse, API keys and your own server.
+- **What Pebble did** in Settings › More lists your last requests with their steps,
+  what you allowed, and how many pictures went to which AI. It stays on your
+  computer and is gone when you quit, unless you choose to keep it.
+- **Only show me**, a new choice in Ask before: your AI points and explains, and
+  can't click or type.
+- A service that is busy for a moment gets asked again, up to twice, before Pebble
+  gives up. Nothing was clicked for a request like that, so nothing runs twice.
+- You choose after how many looks at the screen Pebble pauses: 10, 20 or 40.
+- One line in a terminal installs or updates the app on Mac and Windows.
+- The terminal command works with Claude Code, Antigravity and Muse, has limits
+  (`--looks`, `--minutes`), a record (`--record`), `--show`, and `--doctor`, which
+  tells you what is missing.
+- Models that send their steps as text inside a call work now.
+
 ## 0.10.1
 
 - Setup goes on after you choose Claude, Antigravity or Muse. It used to start

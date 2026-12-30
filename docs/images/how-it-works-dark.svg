@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1070 390" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif">
+<title id="t">How Pebble Sky works</title>
+<desc id="d">You ask. Pebble looks at your screen. Your AI decides about the next steps. Pebble makes sure and asks if it matters, then clicks and types. It looks again and goes on until your AI is done. After longer tasks it checks the result.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<path d="M242 96H286" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#a)"/>
+<path d="M512 96H556" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#a)"/>
+<path d="M782 96H826" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#a)"/>
+<path d="M940 154V232" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#a)"/>
+<path d="M828 292H690a20 20 0 0 1-20-20V214a20 20 0 0 0-20-20H420a20 20 0 0 1-20-20V156" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#a)"/>
+<path d="M286 292H244" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#a)"/>
+<path d="M610 154V272a20 20 0 0 1-20 20H514" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5 6" marker-end="url(#a)"/>
+<rect x="20" y="40" width="220" height="112" rx="18" fill="#101218" stroke="#ffffff2b"/>
+<text x="40" y="77" font-size="18" font-weight="650" fill="#f8fafc">You ask</text>
+<text x="40" y="104" font-size="14.5" fill="#b8c0d0">By voice, by typing</text>
+<text x="40" y="125" font-size="14.5" fill="#b8c0d0">or with a device</text>
+<rect x="290" y="40" width="220" height="112" rx="18" fill="#101218" stroke="#ffffff2b"/>
+<text x="310" y="77" font-size="18" font-weight="650" fill="#f8fafc">Pebble looks</text>
+<text x="310" y="104" font-size="14.5" fill="#b8c0d0">One picture of</text>
+<text x="310" y="125" font-size="14.5" fill="#b8c0d0">your screen</text>
+<rect x="560" y="40" width="220" height="112" rx="18" fill="#8b5cf6" stroke="#8b5cf6"/>
+<text x="580" y="77" font-size="18" font-weight="650" fill="#ffffff">Your AI decides</text>
+<text x="580" y="104" font-size="14.5" fill="#ede9fe">One to eight steps,</text>
+<text x="580" y="125" font-size="14.5" fill="#ede9fe">or an answer</text>
+<rect x="830" y="40" width="220" height="112" rx="18" fill="#101218" stroke="#ffffff2b"/>
+<text x="850" y="77" font-size="18" font-weight="650" fill="#f8fafc">Pebble makes sure</text>
+<text x="850" y="104" font-size="14.5" fill="#b8c0d0">It asks before anything</text>
+<text x="850" y="125" font-size="14.5" fill="#b8c0d0">that matters</text>
+<rect x="830" y="236" width="220" height="112" rx="18" fill="#101218" stroke="#ffffff2b"/>
+<text x="850" y="273" font-size="18" font-weight="650" fill="#f8fafc">It clicks and types</text>
+<text x="850" y="300" font-size="14.5" fill="#b8c0d0">Right after checking the</text>
+<text x="850" y="321" font-size="14.5" fill="#b8c0d0">button is still there</text>
+<rect x="290" y="236" width="220" height="112" rx="18" fill="#101218" stroke="#ffffff2b"/>
+<text x="310" y="273" font-size="18" font-weight="650" fill="#f8fafc">It checks the result</text>
+<text x="310" y="300" font-size="14.5" fill="#b8c0d0">After longer tasks it</text>
+<text x="310" y="321" font-size="14.5" fill="#b8c0d0">looks once more</text>
+<rect x="20" y="236" width="220" height="112" rx="18" fill="#101218" stroke="#ffffff2b"/>
+<text x="40" y="273" font-size="18" font-weight="650" fill="#f8fafc">Done</text>
+<text x="40" y="300" font-size="14.5" fill="#b8c0d0">What it did is in</text>
+<text x="40" y="321" font-size="14.5" fill="#b8c0d0">Settings, for you</text>
+<text x="684" y="226" font-size="14" fill="#b8c0d0">and looks again</text>
+<text x="596" y="226" text-anchor="end" font-size="14" fill="#b8c0d0">when it’s finished</text>
+</svg>

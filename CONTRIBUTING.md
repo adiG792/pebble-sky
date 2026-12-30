@@ -18,6 +18,7 @@ npm start
 | ------------------------ | -------------------------------------------------------------- |
 | `npm run check`          | Formatting and all tests                                       |
 | `npm run smoke`          | Drives the real app with a pretend AI                          |
+| `npm run doctor`         | Tells you what is missing on this computer                     |
 | `npm run pack`           | Builds the app in `dist/`. Needs Git, CMake and a C++ compiler |
 | `npx prettier --write .` | Fixes the formatting                                           |
 
@@ -31,8 +32,20 @@ On Linux run the smoke test with `xvfb-run -a npm run smoke`.
 | `app/controls`, `app/native.js`                         | Reading buttons, clicking and typing on each system       |
 | `app/cli.js`, `app/ai.js` and one file for each service | The AI connections                                        |
 | `app/devices.js`                                        | The [device](docs/devices.md) connection                  |
+| `app/finish-check.js`, `app/record.js`                  | The check of the result, and the list of what was done    |
+| `app/headless`                                          | The [terminal command](docs/cli.md)                       |
 | `app/bob`                                               | Bob                                                       |
 | `bin/pebble-sky-hub.js`                                 | The [hub](docs/hub.md)                                    |
+
+[How it works](docs/how-it-works.md) follows a request through these files.
+
+To renew the README's pictures, run these on a Mac or with `xvfb-run -a` on Linux:
+
+```sh
+npm start -- scripts/screenshots.js shots
+npm start -- scripts/portraits.js shots
+npm start -- scripts/pictures.js shots docs/images
+```
 
 ## Please keep these
 

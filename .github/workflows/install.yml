@@ -1,0 +1,56 @@
+# Installs the latest release the way the README says, on a real Mac and PC.
+name: Install
+on:
+  push:
+    branches: [main]
+    paths: ["install.sh", "install.ps1", ".github/workflows/install.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh install.sh --no-open
+      - name: The app is whole and starts
+        run: |
+          app=$(ls -d "/Applications/Pebble Sky.app" "$HOME/Applications/Pebble Sky.app" 2>/dev/null | head -n 1)
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/Pebble Sky" & pid=$!
+          sleep 15
+          kill -0 $pid
+          kill $pid
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows PowerShell is the one that every PC has.
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install
+        env:
+          PEBBLE_SKY_NO_OPEN: "1"
+        run: ${{ matrix.shell }} -NoProfile -Command "Get-Content install.ps1 -Raw | Invoke-Expression"
+      - name: The app is there and starts
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Pebble Sky.exe" | Select-Object -First 1
+          if (-not $exe) { throw "The app isn't there." }
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep 15
+          if ($app.HasExited) { throw "The app closed by itself." }
+          Stop-Process -Id $app.Id -Force

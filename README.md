@@ -1,11 +1,8 @@
 <p align="center">
-  <img src="assets/icon.png" width="128" alt="">
+  <img src="docs/images/banner.png" alt="Pebble Sky. Say it or type it, and your computer does it. Bob, its mascot, waves." width="100%">
 </p>
 
-<h1 align="center">Pebble Sky</h1>
-
 <p align="center">
-  <b>Say it or type it, and your computer does it.</b><br>
   A free, open-source assistant for Mac and Windows that sees your screen, clicks and types,<br>
   and works with the AI you already have.
 </p>
@@ -17,70 +14,64 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" alt="Bob, the Pebble Sky bar and its settings" width="100%">
+  <b>
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#what-it-does">What it does</a> &nbsp;·&nbsp;
+  <a href="#choose-your-ai">Your AI</a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#privacy">Privacy</a> &nbsp;·&nbsp;
+  <a href="#documentation">Docs</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">What’s new</a>
+  </b>
 </p>
-
-## Download
-
-| Your computer | Download |
-|---|---|
-| **Mac** with Apple silicon (M1 or later) | [`Pebble-Sky-0.10.1-mac-arm64.dmg`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.1/Pebble-Sky-0.10.1-mac-arm64.dmg) |
-| **Mac** with Intel | [`Pebble-Sky-0.10.1-mac-x64.dmg`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.1/Pebble-Sky-0.10.1-mac-x64.dmg) |
-| **Windows** | [`Pebble-Sky-0.10.1-win-x64-Setup.exe`](https://github.com/adiG792/pebble-sky/releases/download/v0.10.1/Pebble-Sky-0.10.1-win-x64-Setup.exe) |
-
-You need macOS 13 or later, or Windows 10 or 11.
-The [release page](https://github.com/adiG792/pebble-sky/releases/latest) also has
-`.zip` files and checksums. The apps have no paid certificate, so your computer warns
-you the first time. [Installing](#install) takes about a minute.
-
-## What it does
-
-Press **Control–Space** or click Bob, and say what you want.
-
-- **“Reply to Sam that Friday works.”** It finds the button, writes the text, and asks
-  before it sends.
-- **“Where do I turn on captions?”** It points to the place on your screen.
-- **“Where did I go over budget?”** It reads the sheet in front of you and explains it.
-- **“Open Calculator”, “Scroll down”, “Click Save”.** These run on your computer right
-  away, without an AI.
-
-You see its pointer move, so you can follow every step. Keep talking while it works and
-it follows what you say now. **Escape stops everything.**
-
-## Choose your AI
-
-Setup looks for what you have. You can switch any time.
-
-<p align="center"><img src="docs/images/setup-ai.png" alt="Setup: choose your AI" width="640"></p>
-
-| What you have | How it works |
-|---|---|
-| **Claude Code, Antigravity or Muse** in your terminal | If `claude`, `agy` or `muse` is signed in on this computer, choose it and start. No key |
-| **ChatGPT** | Sign in with your account |
-| **An API key** | OpenAI, Google, OpenRouter, Vercel, DeepSeek and more |
-| **A Raspberry Pi or a PC that is always on** | It runs the small [Pebble Sky hub](docs/hub.md), and all your computers share its AI |
-| **Your own server** | Anything with a `/v1/chat/completions` address and a model that sees pictures |
-| **Nothing** | A private model on this computer. One 1.9 GB download, and no account |
-
-<details>
-<summary>About using a Claude, Google, Meta or ChatGPT plan</summary>
-
-Pebble Sky starts the official tool that you installed and signed in to. It never sees
-your password or token. Requests count toward your plan, and the provider's terms apply
-to you. Providers may limit how a personal plan is used with other apps. If you're not
-sure, or for work, use an API key.
-
-</details>
 
 ## Install
 
-### Mac
+**1. Paste one line.** It downloads the latest release, compares it with its checksum, and
+opens the app.
 
-1. Open the `.dmg` and drag Pebble Sky to Applications.
-2. Open it. macOS says that it can't check the app. Choose **Done**.
-3. Go to **System Settings › Privacy & Security**, scroll down, and choose
-   **Open Anyway** next to Pebble Sky. You only do this once.
-4. Setup asks for the microphone, clicking and typing, and seeing the screen.
+On a **Mac**, in Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/adiG792/pebble-sky/main/install.sh | sh
+```
+
+On **Windows**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/adiG792/pebble-sky/main/install.ps1 | iex
+```
+
+**2. Choose your AI.** Setup finds what you have, such as Claude Code or ChatGPT.
+
+**3. Say what you want.** Press **Control–Space** or click Bob.
+
+You need macOS 13 or later, or Windows 10 or 11. Run the same line again to update. You can
+read [`install.sh`](install.sh) and [`install.ps1`](install.ps1) first.
+
+<details>
+<summary><b>Or download it yourself</b></summary>
+
+Get the file from the [latest release](https://github.com/adiG792/pebble-sky/releases/latest):
+
+| Your computer | File |
+|---|---|
+| **Mac** with Apple silicon (M1 or later) | `Pebble-Sky-…-mac-arm64.dmg` |
+| **Mac** with Intel | `Pebble-Sky-…-mac-x64.dmg` |
+| **Windows** | `Pebble-Sky-…-win-x64-Setup.exe` |
+
+The apps have no paid certificate, so your computer warns you about a file from a browser.
+
+- **Mac:** open the `.dmg` and drag Pebble Sky to Applications. Open it, and choose **Done**
+  when macOS says that it can't check the app. Go to **System Settings › Privacy &
+  Security**, scroll down, and choose **Open Anyway**. You only do this once.
+- **Windows:** run the `Setup.exe`. If Windows protects your PC, choose **More info**, then
+  **Run anyway**.
+
+To check a download, compare it with `SHA256SUMS.txt` on the release page:
+`shasum -a 256 FILE` on a Mac, or `Get-FileHash FILE` in PowerShell.
+
+</details>
 
 <details>
 <summary>Turn on “Click and type” on macOS 27</summary>
@@ -104,33 +95,90 @@ list with **−** and add it again.
 
 </details>
 
-### Windows
+## What it does
 
-1. Run the `Setup.exe`. If Windows protects your PC, choose **More info**, then
-   **Run anyway**.
-2. Pebble Sky opens by itself and shows you around.
+- **“Reply to Sam that Friday works.”** It finds the button, writes the text, and asks
+  before it sends.
+- **“Where do I turn on captions?”** It points to the place on your screen.
+- **“Where did I go over budget?”** It reads the sheet in front of you and explains it.
+- **“Open Calculator”, “Scroll down”, “Click Save”.** These run on your computer right
+  away, without an AI.
 
-### Check a download
+You see its pointer move, so you can follow every step. Keep talking while it works and
+it follows what you say now. **Escape stops everything.**
 
-Compare it with `SHA256SUMS.txt` on the release page: `shasum -a 256 FILE` on a Mac, or
-`Get-FileHash FILE` in PowerShell.
+### You stay in charge
+
+<p align="center"><img src="docs/images/charge.png" alt="Settings: when Pebble asks, how it checks its work, and what it did" width="100%"></p>
+
+- **Choose when it asks.** Only when it matters, before every click, or never. With **Only
+  show me**, the AI points and explains, and you do the clicking.
+- **It checks its work.** After longer tasks it looks once more. If a part is missing, it
+  goes back and does it. If it can't tell, it says so.
+- **See what it did.** Settings lists your last requests with every step, what you allowed,
+  and how many pictures of your screen went to which AI. The list stays on your computer.
+
+*Only show me, the check and the list are new in 0.11.0.*
+
+## Choose your AI
+
+You can switch any time.
+
+<p align="center"><img src="docs/images/setup-ai.png" alt="Setup: choose your AI" width="640"></p>
+
+| What you have | How it works |
+|---|---|
+| **Claude Code, Antigravity or Muse** in your terminal | If `claude`, `agy` or `muse` is signed in on this computer, choose it and start. No key |
+| **ChatGPT** | Sign in with your account |
+| **An API key** | OpenAI, Google, OpenRouter, Vercel, DeepSeek and more |
+| **A Raspberry Pi or a PC that is always on** | It runs the small [Pebble Sky hub](docs/hub.md), and all your computers share its AI |
+| **Your own server** | Anything with a `/v1/chat/completions` address and a model that sees pictures |
+| **Nothing** | A private model on this computer. One 1.9 GB download, and no account |
+
+<details>
+<summary>About using a Claude, Google, Meta or ChatGPT plan</summary>
+
+Pebble Sky starts the official tool that you installed and signed in to. It never sees
+your password or token. Requests count toward your plan, and the provider's terms apply
+to you. Providers may limit how a personal plan is used with other apps. If you're not
+sure, or for work, use an API key.
+
+</details>
+
+## How it works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+    <img src="docs/images/how-it-works-light.svg" alt="You ask. Pebble looks at the screen, your AI decides, Pebble makes sure, then clicks and types and looks again. After longer tasks it checks the result." width="100%">
+  </picture>
+</p>
+
+Your AI only suggests steps. Pebble decides whether they run: it looks at what's really
+under the pointer, asks you when it matters, and stops when you take over. The AI can't
+answer that question for you, and neither can a web page.
+[More about how it works](docs/how-it-works.md)
+
+## What’s in this repository
+
+| Part | What it does | Start here |
+|---|---|---|
+| **The app** | Bob, the bar and setup, for Mac and Windows | [Install](#install) |
+| **The terminal command** | Runs a request from a script, with limits and a record. From source | [`docs/cli.md`](docs/cli.md) |
+| **The hub** | Shares the AI of a Raspberry Pi or a PC that is always on | [`docs/hub.md`](docs/hub.md) |
+| **Devices** | A button or a light on your desk that works with Pebble | [`docs/devices.md`](docs/devices.md) |
 
 ## Make it yours
 
 <p align="center"><img src="docs/images/settings.png" alt="Settings, switching AI, and devices" width="100%"></p>
 
-Choose what Pebble asks before doing, its shortcut, how fast it moves, and give it your own
-instructions. It speaks English, 한국어, 简体中文 and 繁體中文.
+Choose its shortcut and how fast it moves, and give it your own instructions. It speaks
+English, 한국어, 简体中文 and 繁體中文.
 
-## Build a charm for it
-
-Pebble Sky has an open connection for small devices: a button that starts it listening, a
-light that shows when it's working or needs you. [The protocol](docs/devices.md) fits on a
-page, and you can try it in a terminal today with
-[`examples/device.js`](examples/device.js).
-
-A separate open-source project with the files to make your own charm is planned. It will be
-linked here.
+Small devices can start it listening and show when it's working or needs you.
+[The protocol](docs/devices.md) fits on a page, and you can try it in a terminal today with
+[`examples/device.js`](examples/device.js). A separate open-source project with the files to
+make your own charm is planned. It will be linked here.
 
 ## Privacy
 
@@ -139,8 +187,9 @@ There is no account for Pebble Sky and no tracking.
 | What | Where it goes |
 |---|---|
 | Your voice | Turned into text on this computer on Mac and Windows. A live model that you choose hears you directly |
-| Pictures of your screen | To the AI you chose, only when a request needs one |
+| Pictures of your screen | To the AI you chose, only when a request needs one or to check its result |
 | Quick commands, like “Scroll down” | Nowhere |
+| What Pebble did | Nowhere. It's gone when you quit, unless you choose to keep it on this computer. It has no pictures, and only the length of what was typed |
 | Keys | In your system's protected storage |
 
 With the private model on this computer, nothing leaves it. Pebble asks before it sends,
@@ -151,6 +200,8 @@ buys, deletes or moves something. An AI can still make mistakes, so watch it wor
 
 - This is an early version. Muse was tested without a real Meta account, so please
   [tell us](https://github.com/adiG792/pebble-sky/issues) how it goes.
+- The check of the result works with Claude Code, Antigravity, Muse, API keys and your own
+  server. It isn't there yet for ChatGPT, live conversations and the private model.
 - Volume, music, dark mode and battery work without an AI on the Mac only.
 - On Windows for ARM the app runs in emulation, and the private model is slow.
 - Linux runs from source. There is no download yet.
@@ -166,12 +217,21 @@ npm install
 npm start
 ```
 
-On a Mac started this way, the permissions belong to your terminal app. To give them to
-Pebble instead, start it with
+`npm run doctor` tells you if something is missing. On a Mac started this way, the
+permissions belong to your terminal app. To give them to Pebble instead, start it with
 `open -n node_modules/electron/dist/Electron.app --args "$PWD"` and allow **Electron**.
 Without `npm run servers`, voice needs an AI that hears you.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) shows where everything is.
+## Documentation
+
+| Topic | Where |
+|---|---|
+| How a request runs, and what keeps it safe | [How it works](docs/how-it-works.md) |
+| Requests from a terminal or a script | [The terminal command](docs/cli.md) |
+| Sharing one AI between your computers | [The hub](docs/hub.md) |
+| Making a device | [Devices](docs/devices.md) |
+| Before you let it act, and reporting a problem | [Security](SECURITY.md) |
+| Changing the app or a translation | [Contributing](CONTRIBUTING.md) |
 
 ## Credits and license
 
@@ -180,5 +240,9 @@ Bob's 3D character is by Sourav Dey. Their notices are in the [license](LICENSE)
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and the private model uses
 [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
+Checking the result, the record, adjustable limits and asking a busy service again were
+inspired by [NOCA](https://github.com/NVIDIA/NOCA), a research toolkit by NVIDIA. No code or
+artwork from it is used here.
+
 Pebble Sky is an independent project. It isn't made or endorsed by Pebble smartwatch makers,
-Anthropic, Google, Meta, OpenAI, Apple or Microsoft. Their names belong to them.
+Anthropic, Google, Meta, NVIDIA, OpenAI, Apple or Microsoft. Their names belong to them.

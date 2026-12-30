@@ -18,6 +18,12 @@ in a web page. Pebble checks actions on your computer and asks before important
 ones, but it can't know the result of every click.
 
 - Watch it work, and close windows it shouldn't see.
+- Start with **Only show me** in Settings › Ask before if you want to see what it
+  would do. The app itself holds back every click of the AI then.
+- “It’s done” and the check of the result are the opinion of an AI that looks at a
+  picture. Look yourself when it matters.
+- Settings › More › What Pebble did shows each step afterwards. If you keep that
+  list, it's a file that only your user can read, but it isn't encrypted.
 - Press Escape, or Stop, to end everything. What was already clicked stays.
 - Only connect a server you trust to see your screen.
 - Only turn on devices or the hub on a network you trust. Neither connection is
