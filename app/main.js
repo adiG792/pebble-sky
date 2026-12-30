@@ -934,7 +934,8 @@ const usesMicKey = () =>
   canUseMicKey && config.voice !== false && config.micKey !== false;
 function applyMicKey() {
   if (canUseMicKey) micKey ??= new MicKey({ press: pressedMicKey });
-  micKey?.set(usesMicKey() && !!config.onboarded);
+  // It looks for a permission, so the old ones have to be gone.
+  accessReady.then(() => micKey?.set(usesMicKey() && !!config.onboarded));
 }
 function pressedMicKey() {
   if (!usesMicKey()) return;

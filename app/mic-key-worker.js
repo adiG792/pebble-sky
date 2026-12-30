@@ -31,6 +31,7 @@ function macKeyboard(loopAt) {
     "int64_t CGEventGetIntegerValueField(void *, uint32_t)",
   );
   const flags = graphics.func("uint64_t CGEventGetFlags(void *)");
+  const trusted = graphics.func("bool AXIsProcessTrusted()");
   const source = core.func(
     "void *CFMachPortCreateRunLoopSource(void *, void *, long)",
   );
@@ -73,9 +74,11 @@ function macKeyboard(loopAt) {
     flags,
     enable,
     remove,
-    // macOS may remember an old answer to the usual question. It has to look
-    // when somebody makes a tap, here one that no event reaches.
+    // macOS may remember an old yes to the usual question. It has to look when
+    // somebody makes a tap, here one that no event reaches. But a tap without the
+    // permission could make macOS ask for it, so an app without it never tries.
     allowed() {
+      if (!trusted()) return false;
       const probe = open(1, 1, pass);
       if (probe) remove(probe);
       return !!probe;
