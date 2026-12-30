@@ -1,7 +1,7 @@
 {
   "name": "pebble-sky",
   "productName": "Pebble Sky",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "description": "Say it or type it, and your computer does it",
   "author": "Pebble Sky contributors",

@@ -1,5 +1,17 @@
 # Changes
 
+## 0.11.1
+
+- **Marks sit where they belong on a Mac.** Boxes and labels were too low by the
+  height of the menu bar. Clicks were always in the right place.
+- **Mute.** One press on the microphone in the bar turns it off, and one more turns
+  it on again. ⇧⌘M or Ctrl+Shift+M in the bar and Pebble's menu do the same. What
+  Pebble is working on goes on, and it stays muted until you change it.
+- **It can ignore what your computer plays,** so a video or music isn't taken for
+  your voice. Pebble offers it once, and it's in Settings › Voice. It needs macOS
+  14.2 or Windows 11. macOS asks you to allow it, and the sound is never saved or
+  sent.
+
 ## 0.11.0
 
 - **Pebble checks its work.** After longer tasks it looks once more before it says

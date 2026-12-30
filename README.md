@@ -122,8 +122,11 @@ it follows what you say now. **Escape stops everything.**
   goes back and does it. If it can't tell, it says so.
 - **See what it did.** Settings lists your last requests with every step, what you allowed,
   and how many pictures of your screen went to which AI. The list stays on your computer.
+- **Mute it with one press.** The microphone is off until you turn it on again, and
+  Pebble goes on with what it's doing. It can also ignore a video or music that your
+  computer plays.
 
-*Only show me, the check and the list are new in 0.11.0.*
+*Mute is new in 0.11.1.*
 
 ## Choose your AI
 
@@ -192,6 +195,7 @@ There is no account for Pebble Sky and no tracking.
 | What | Where it goes |
 |---|---|
 | Your voice | Turned into text on this computer on Mac and Windows. A live model that you choose hears you directly |
+| What your computer plays | Nowhere. Pebble only listens to it if you turn that on, to remove it from your voice |
 | Pictures of your screen | To the AI you chose, only when a request needs one or to check its result |
 | Quick commands, like “Scroll down” | Nowhere |
 | What Pebble did | Nowhere. It's gone when you quit, unless you choose to keep it on this computer. It has no pictures, and only the length of what was typed |
@@ -208,6 +212,8 @@ buys, deletes or moves something. An AI can still make mistakes, so watch it wor
 - The check of the result works with Claude Code, Antigravity, Muse, API keys and your own
   server. It isn't there yet for ChatGPT, live conversations and the private model.
 - Volume, music, dark mode and battery work without an AI on the Mac only.
+- Ignoring what your computer plays needs macOS 14.2 or Windows 11. macOS asks you to allow
+  “System Audio Recording” for it.
 - On Windows for ARM the app runs in emulation, and the private model is slow.
 - Linux runs from source. There is no download yet.
 

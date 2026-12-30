@@ -7,6 +7,8 @@ happens on their computer and for those who want to change it.
 
 1. **You ask.** By voice, in the bar, or with a [device](devices.md). Speech turns
    into text on your computer, unless you chose a live model.
+   While it's muted, the microphone itself is off. If you turn that on, Chromium takes
+   what the computer plays out of the sound before anything listens to it.
 2. **Pebble does what it can by itself.** “Scroll down”, “Open Calculator” or “Click
    Save” run right away. No AI is asked and no picture leaves the computer.
    (`app/commands.js`, `app/reflex.js`)
