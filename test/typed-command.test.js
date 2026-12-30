@@ -1690,10 +1690,12 @@ test("the bar can read, copy and clear what Pebble did, and nothing else can", a
     client.checked("done");
     client.done("Here it is.");
   });
-  const command = loadCommand(t, Client, { typing: () => false }, () => ({
-    x: 0,
-    y: 0,
-  }));
+  const command = loadCommand(
+    t,
+    Client,
+    { active: () => "editor", typing: () => false },
+    () => ({ x: 0, y: 0 }),
+  );
   t.after(() => command.stop());
   await command({}, "Wait a moment");
   await command({}, "Wait again");
@@ -1717,10 +1719,12 @@ test("Stop is part of the record, with what happened before it", async (t) => {
     await client.act([{ action: "wait" }]);
     await new Promise(() => {});
   });
-  const command = loadCommand(t, Client, { typing: () => false }, () => ({
-    x: 0,
-    y: 0,
-  }));
+  const command = loadCommand(
+    t,
+    Client,
+    { active: () => "editor", typing: () => false },
+    () => ({ x: 0, y: 0 }),
+  );
   command({}, "Tidy the desktop").catch(() => {});
   while (!command.record("list").length) {
     await tick();
