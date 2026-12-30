@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  A free, open-source assistant for Mac and Windows that sees your screen, clicks and types,<br>
-  and works with the AI you already have.
+  A free, open-source AI assistant that uses your Mac or Windows PC for you.<br>
+  It asks first when it matters, checks its work, and shows you every step.
 </p>
 
 <p align="center">
@@ -23,6 +23,11 @@
   <a href="#documentation">Docs</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">What’s new</a>
   </b>
+</p>
+
+<p align="center">
+  <img src="docs/images/teaser.gif" alt="You type a request. Pebble Sky asks before it sends, then lists every step it took." width="720"><br>
+  <sub>Staged with the app’s own screens and made-up data.</sub>
 </p>
 
 ## Install
@@ -235,8 +240,9 @@ Without `npm run servers`, voice needs an AI that hears you.
 
 ## Credits and license
 
-[MIT](LICENSE). Pebble Sky builds on open-source work by Saad Kamal and contributors, and
-Bob's 3D character is by Sourav Dey. Their notices are in the [license](LICENSE). Speech uses
+[MIT](LICENSE). Pebble Sky is built on [Opensky](https://github.com/saadkamal/opensky) by
+Saad Kamal and contributors, and Bob's 3D character is by Sourav Dey. Their notices are in
+the [license](LICENSE). Speech uses
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp), and the private model uses
 [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
