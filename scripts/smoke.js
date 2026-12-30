@@ -1228,6 +1228,33 @@ app
       "innerWidth === 240 && innerHeight === 42 && document.activeElement === input",
     );
     console.log("Compact bar, long reply and settings round trip passed");
+    // What Pebble did, and the choices for longer tasks.
+    await run('$("gear").click()');
+    await run('go("record")');
+    await check(
+      'document.querySelectorAll("#settings [data-page]").length === 0',
+    );
+    await run(
+      `shownEntry = { at: 1, request: "Tell Sam", service: "Claude", pictures: 2, end: "done", said: "Sent.", checked: "done",
+        steps: [{ action: "type", length: 9 }, { action: "asked", kind: "send", allowed: true }] }; go("entry")`,
+    );
+    await check(
+      `document.querySelector(".did").children.length === 2 && $("settings").textContent.includes("Typed 9 characters") && $("settings").textContent.includes("2 pictures of your screen went to Claude.")`,
+    );
+    await run('go("long")');
+    await run(
+      '[...document.querySelectorAll("#settings [role=radio]")].find((b) => b.textContent === "40").click()',
+    );
+    await check("prefs.longest === 40");
+    await run('set("longest", 20)');
+    await check("prefs.longest === 20");
+    await run('go("ask")');
+    await check(
+      '[...document.querySelectorAll("#settings [role=radio]")].at(-1).textContent.startsWith("Only show me")',
+    );
+    await run('go("main"); $("gear").click()');
+    await check("innerWidth === 240 && innerHeight === 42");
+    console.log("The record, longer tasks and “Only show me” passed");
     await send("label مرحبًا");
     await check('said === "Done"');
     await waitForLabel("مرحبًا");

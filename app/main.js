@@ -63,6 +63,7 @@ const {
   folders,
   programs,
   validate,
+  maxRounds,
 } = require("./commands");
 const { saveFile } = require("./save-file");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
@@ -208,6 +209,9 @@ const {
   macRest,
 } = require("./input-guard");
 const { typeLiterally } = require("./input-method");
+const { Record } = require("./record");
+const { entryText } = require("./did");
+const showOnly = require("./show-only");
 const { idleSince } = require("./idle");
 const { x11Idle } = require("./x11-idle");
 const { language, translate } = require("./i18n");
@@ -412,6 +416,10 @@ function end(kind, data) {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
   });
+  record.end(
+    kind,
+    kind === "notice" ? [data.title, data.text].join(". ") : data,
+  );
   // The practice in setup moves on when a request has worked.
   setup?.ended(kind);
 }
@@ -428,7 +436,9 @@ const trace = (text, values) => {
 // a retry must never turn it into a plain click or a request to the AI.
 let request,
   acted = false;
+const record = new Record();
 function rememberRequest(text) {
+  record.start(text);
   request = {
     text,
     number: numberCommand(text, numbers.active, config.language),
@@ -770,6 +780,7 @@ const guard = new Guard({
     // The click on Allow belongs to the review. Subsequent input still pauses.
     if (allowed && driver.gnome && !proposal.signal.aborted)
       await driver.reviewed();
+    record.asked(proposal.kind, allowed);
     return allowed && { clicks: +clicked, strokes: pressed };
   },
   clicks: () => driver.clicks?.(),
@@ -784,6 +795,15 @@ const guard = new Guard({
 function reviewMode() {
   return reviewLevel(config);
 }
+const checkResult = () => config.checkResult ?? "long";
+const longest = () => config.longest ?? maxRounds;
+// These run on this computer, so a picture of the screen doesn't leave it.
+const seesFrom = (id) =>
+  ["here", "ollama", "studio", "minicpm"].includes(id) ? null : serviceName(id);
+// ChatGPT, the AI on this computer and live conversations run a request their
+// own way. The rest goes through chat-completions.js, which can check it.
+const checksResults = (id) =>
+  !isLive(id) && !["chatgpt", "here", "ollama", "studio"].includes(id);
 // The answer to a question is always recognized on this computer. Without a
 // speech server here, people click or use the keys. It never goes to an AI.
 let answer, answered;
@@ -886,7 +906,9 @@ function change(name, value) {
   const next = setOption(config, name, value);
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
+  const showedOnly = reviewMode() === "show";
   write(next);
+  if (name === "keepRecord") record.setKeep(value);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
@@ -899,7 +921,11 @@ function change(name, value) {
       "voice",
       "shareControls",
       "oneWindow",
-    ].includes(name)
+      "checkResult",
+      "longest",
+    ].includes(name) ||
+    // The AI hears about “Only show me” when a session starts.
+    (name === "reviewMode" && showedOnly !== (value === "show"))
   )
     stop();
   refreshSettings();
@@ -934,6 +960,11 @@ function settings() {
     preferences: config.preferences || "",
     slow: !!config.slow,
     pace: pace(),
+    checkResult: checkResult(),
+    longest: longest(),
+    keepRecord: !!config.keepRecord,
+    // The AIs that take one request at a time through Pebble's own loop.
+    checksResults: checksResults(connection),
     reviewMode: reviewMode(),
     shareControls: namesShared(),
     // Only these desktops can name their buttons, and not every AI gets them.
@@ -1034,6 +1065,16 @@ handle("devices", async (action, value) => {
   else if (action === "remove") devices.remove(value);
   refreshSettings();
   return settings();
+});
+// What Pebble did. Only the bar shows it, and nothing sends it anywhere.
+setupHandler("record", (event, action, at) => {
+  if (!fromBar(event)) throw Error("Unknown window.");
+  if (action === "clear") record.clear();
+  if (action === "copy") {
+    const entry = record.list().find((e) => e.at === at);
+    if (entry) return clipboard.writeText(entryText(entry, tr, locale));
+  }
+  return record.list();
 });
 handle("openLink", (address) => {
   const url = URL.parse(address);
@@ -2018,6 +2059,8 @@ function stop(message = "") {
     request = null;
     end("notice", unsure(tr, blocked, false));
   } else if (message) problem(message);
+  // If it ended with words, those are in the record already.
+  record.end("stopped");
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
@@ -2496,6 +2539,7 @@ const steps = {
   "Thinking…": "Thinking",
   "Thinking locally…": "Thinking",
   "Checking…": "Checking the result",
+  "Trying again…": "Trying again",
   "Connecting to ChatGPT…": "Connecting to ChatGPT",
 };
 function progress(text) {
@@ -2552,6 +2596,10 @@ async function act(steps, localOnly = false, checkCapture) {
     throw error;
   }
 }
+const actForAI = showOnly.showing(
+  () => reviewMode() === "show",
+  (steps, ...more) => act(steps, ...more),
+);
 // A workflow resolves names as the desktop changes. Keep ownership of the
 // desktop and the expected pointer for the entire sequence, including waits.
 async function runBatch(
@@ -2572,7 +2620,7 @@ async function runBatch(
     if (token !== epoch || reviewing()) throw Error("Cancelled");
     const progress = { index: 0, result: "" };
     try {
-      return await execute(
+      const result = await execute(
         steps,
         localOnly,
         resolveStep,
@@ -2580,7 +2628,10 @@ async function runBatch(
         progress,
         usualReview,
       );
+      if (token === epoch) record.steps(steps.slice(0, progress.index + 1));
+      return result;
     } catch (error) {
+      if (token === epoch) record.steps(steps.slice(0, progress.index));
       // Only an AI that looks at the result can decide again.
       const ai = !localOnly && !resolveStep && checkCapture;
       const again = ai && token === epoch && !reviewing();
@@ -3394,6 +3445,32 @@ function connect() {
         }
       : {}),
     speed: config.speed,
+    checkResult: checkResult(),
+    rounds: longest(),
+    checked: (kind) => record.checked(kind),
+    // The work is done and only gets a last look. Somebody who goes back to
+    // their own work now isn't taking over, but then nothing more may happen.
+    rest: () => {
+      disarm();
+      const token = epoch;
+      const version = barFocusVersion;
+      const { clicks, strokes } = guard.hands();
+      const place = ownPointer ? null : cursor();
+      return async () => {
+        const now = guard.hands();
+        const there = ownPointer ? null : await cursor();
+        const before = await place;
+        return (
+          token === epoch &&
+          version === barFocusVersion &&
+          !bar.isFocused() &&
+          !driver.typing() &&
+          now.clicks === clicks &&
+          now.strokes === strokes &&
+          (ownPointer || samePlace(before, there))
+        );
+      };
+    },
     selected: (model) => {
       chosen = model;
       refreshSettings();
@@ -3404,6 +3481,7 @@ function connect() {
     preferences: [
       languageInstructions(config.language),
       config.preferences,
+      reviewMode() === "show" && showOnly.instruction,
       windowOnly.active &&
         "Only the selected window is shared. Use single native buttons at their centers, plain text or navigation keys. Use Page Up and Page Down to scroll. No global shortcuts, pointer gestures, app launches, clipboard or recording.",
     ]
@@ -3449,7 +3527,7 @@ function connect() {
       bindScreen(frame, {
         display: left.pictures.includes(frame) ? left.display : shared(),
         guard,
-        act,
+        act: actForAI,
         shared,
         reviewing,
         reviewCount,
@@ -3463,6 +3541,7 @@ function connect() {
       if (token !== epoch || reviewing()) throw Error("Cancelled");
       const shot = await bound.zoom(box);
       offerStop(token);
+      record.picture(seesFrom(mode));
       return shot;
     },
     point: (text) => inPlace(() => guard.point(text, config.language)),
@@ -3473,7 +3552,7 @@ function connect() {
       numbers.clear();
     },
     act: async (steps, localOnly) => {
-      if (!localOnly) return act(steps);
+      if (!localOnly) return actForAI(steps);
       const token = epoch;
       await followScreen({ pointer: atPointer(steps) });
       if (token !== epoch) throw Error("Cancelled");
@@ -3586,6 +3665,7 @@ function connect() {
       if (token !== epoch || count !== reviewCount() || reviewing()) return "";
       if (background !== true) offerStop(token);
       pictures = [frame, ...pictures].slice(0, 2);
+      record.picture(seesFrom(mode));
       return frame;
     },
     arm,
@@ -4246,6 +4326,7 @@ ipcMain.on("next", (event, act) => {
   // A live conversation has no words to repeat.
   if (!request) return ui("listen");
   const { text, number } = request;
+  record.start(text);
   if (request.inspect) {
     // Look again is a read-only turn. Never replay a workflow or numbered
     // choice, even if the request was originally routed locally.
@@ -4512,6 +4593,11 @@ else
         // It's saved with the next change.
       }
     }
+    if (!waylandOnly)
+      record.open(
+        path.join(app.getPath("userData"), "record.json"),
+        !!config.keepRecord,
+      );
     if (mac)
       for (const folder of [
         "/Applications",

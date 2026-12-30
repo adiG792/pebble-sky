@@ -11,6 +11,8 @@ const { desktopTool } = require("./zoom");
 class Brain extends ChatCompletions {
   static stream = true;
   static rate = 16000;
+  // The tool, or the Pi, has already tried again by itself.
+  static retries = false;
 
   constructor(...args) {
     super(...args);
@@ -46,8 +48,14 @@ class Brain extends ChatCompletions {
   instructions() {
     return quickInstructions + "\n" + (this.preferences ?? "");
   }
-  ask(...args) {
+  // A tool that waits already has started with the usual instructions. The last
+  // look at a result keeps them, so it doesn't have to start another one.
+  keepsTools = true;
+  fresh() {
     this.session = randomUUID();
+  }
+  ask(...args) {
+    this.fresh();
     return super.ask(...args);
   }
   payload(messages, dialogue) {

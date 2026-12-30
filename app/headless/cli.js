@@ -1,10 +1,15 @@
+const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const { createInterface } = require("node:readline");
 const { defaults, takeProviderEnvironment } = require("../providers");
 const { LocalCommands } = require("../commands");
 const { isWorkflow } = require("../workflows");
 const { numberCommand } = require("../controls/numbers");
-const { desktopCommand } = require("../diagnostics");
+const { desktopCommand, computerCheck } = require("../diagnostics");
+const { modes } = require("../finish-check");
+const { Record } = require("../record");
+const showOnly = require("../show-only");
+const terminalTools = require("../cli");
 const { browserCommand } = require("../browser-commands");
 const { languageCode, languageInstructions } = require("../languages");
 const { watchMovement } = require("../input-guard");
@@ -33,6 +38,13 @@ const providers = {
   },
   ollama: { Client: () => require("../local-vision") },
   chatgpt: { Client: () => require("../codex").Subscription },
+  // The tools of a terminal, with the sign-in they already have.
+  ...Object.fromEntries(
+    ["claude", "agy", "muse"].map((id) => [
+      id,
+      { model: "quick", Client: () => require("../cli-brain").CliBrain },
+    ]),
+  ),
 };
 
 const usageError = (message) => Object.assign(Error(message), { exit: 2 });
@@ -47,6 +59,13 @@ Progress goes to stderr and answers to stdout.
   --model <id>     Model ID. Defaults depend on the provider.
   --json           Print NDJSON events on stdout.
   --slow           Move the pointer slowly.
+  --show           Only point and explain. The AI can't click or type.
+  --check <when>   Look again before saying it's done: ${modes.join(", ")}.
+                   Without this, after longer tasks.
+  --looks <n>      Stop a request after this many looks at the screen (20).
+  --minutes <n>    Stop a request after this time.
+  --record <file>  Add what was done for each request to a file.
+  --doctor         Check that everything is ready, without clicking.
   -h, --help       Show this help.
 
 Ctrl+C cancels the current request. Press it again to exit.
@@ -64,14 +83,32 @@ function parse(argv) {
         model: { type: "string" },
         json: { type: "boolean", default: false },
         slow: { type: "boolean", default: false },
+        show: { type: "boolean", default: false },
+        check: { type: "string", default: "long" },
+        looks: { type: "string" },
+        minutes: { type: "string" },
+        record: { type: "string" },
+        doctor: { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
       },
     });
   } catch (e) {
     throw usageError(e.message);
   }
+  const { check, looks, minutes } = parsed.values;
+  if (!modes.includes(check))
+    throw usageError("Choose " + modes.join(", ") + " for --check.");
+  const limit = (name, value, most, whole) => {
+    if (value === undefined) return;
+    const number = Number(value);
+    if (!(number > 0 && number <= most) || (whole && !Number.isInteger(number)))
+      throw usageError(`Use a number up to ${most} for --${name}.`);
+    return number;
+  };
   return {
     ...parsed.values,
+    looks: limit("looks", looks, 200, true),
+    minutes: limit("minutes", minutes, 1440),
     request: parsed.positionals.join(" ").trimStart(),
   };
 }
@@ -182,6 +219,11 @@ function createSession({
   remote = safeToType,
   interval = 100,
   patience = 15000,
+  show = false,
+  check = "never",
+  looks,
+  minutes,
+  record,
 }) {
   // Captures can leave temporary files until their helper ends, so close()
   // waits for the ones still running.
@@ -218,7 +260,12 @@ function createSession({
     if (!request || request !== current) return;
     current = null;
     disarm();
+    clearTimeout(request.timer);
     request.controller.abort();
+    record?.end(
+      result.ok ? "reply" : result.cancelled ? "stopped" : "notice",
+      result.ok ? result.text : result.message,
+    );
     emit(
       result.ok
         ? { type: "done", text: result.text }
@@ -258,7 +305,23 @@ function createSession({
     model: provider.model,
     ...provider.options,
     language,
-    preferences: languageInstructions(),
+    preferences: [languageInstructions(), show && showOnly.instruction]
+      .filter(Boolean)
+      .join("\n"),
+    checkResult: check,
+    rounds: looks,
+    checked: (kind) => record?.checked(kind),
+    // The work is done and only gets a last look. Nothing more may happen once
+    // somebody uses the computer again.
+    rest() {
+      disarm();
+      const moved = watchMovement();
+      const place = Promise.resolve(screen.cursor()).then(moved, () => {});
+      return async () => {
+        await place;
+        return !moved(await screen.cursor()) && !driver.typing();
+      };
+    },
     shortcuts,
     arm,
     cancel() {
@@ -275,7 +338,9 @@ function createSession({
       const { signal } = request.controller;
       try {
         const image = await screen.frame(signal);
-        return request === current ? image : "";
+        if (request !== current) return "";
+        record?.picture(provider.id === "ollama" ? null : provider.id);
+        return image;
       } catch (e) {
         // A cancelled request gets nothing, as when its image comes too late.
         if (signal.aborted || request !== current) return "";
@@ -283,7 +348,12 @@ function createSession({
       }
     },
     act(steps, localOnly) {
-      const work = perform(steps, localOnly);
+      if (show && !localOnly && !showOnly.onlyShows(steps))
+        return Promise.resolve(showOnly.refusal);
+      const work = perform(steps, localOnly).then((result) => {
+        record?.steps(steps);
+        return result;
+      });
       acting = work.catch(() => {});
       return work;
     },
@@ -393,6 +463,12 @@ function createSession({
           controller: new AbortController(),
           resolve,
         });
+        record?.start(text);
+        if (minutes)
+          request.timer = setTimeout(
+            () => request === current && halt("Paused · The time is up."),
+            minutes * 60000,
+          );
         Promise.resolve(acting)
           .then(() => request === current && start(request, text))
           .catch((e) =>
@@ -408,6 +484,95 @@ function createSession({
       return Promise.allSettled(pending);
     },
   };
+}
+
+// Whether everything a request needs is there. Nothing is clicked or typed,
+// and the test picture is thrown away.
+async function doctor({
+  settings,
+  table,
+  stdout,
+  installed = terminalTools.installed,
+  driver,
+  createScreen = require("./capture").createScreen,
+}) {
+  let screen;
+  try {
+    screen = createScreen();
+    driver ??= defaultDriver();
+  } catch (error) {
+    // Without a display there is nothing more to look at.
+    stdout.write(printable("✗ Screen: " + error.message) + "\n");
+    return 1;
+  }
+  const { signal } = new AbortController();
+  // The app keeps the cause to itself. In a terminal it's the useful part, such
+  // as the name of a program that has to be installed.
+  const causes = {};
+  const tell = (name, read) => async () => {
+    try {
+      return await read();
+    } catch (error) {
+      causes[name] = error.message;
+      throw error;
+    }
+  };
+  const focus = driver.keyboardTarget
+    ? () => driver.keyboardTarget(signal)
+    : driver.active && (() => driver.active());
+  const rows = await computerCheck({
+    signal,
+    permissions: { screen: "ready", input: "ready" },
+    capture: tell("Screen capture", async () => !!(await screen.frame(signal))),
+    display: tell("Display", async () => ({
+      bounds: await screen.bounds(),
+      scaleFactor: 1,
+    })),
+    focus: focus && tell("Keyboard focus", focus),
+    pointer: tell("Pointer", () => screen.cursor()),
+    voice: "off",
+  });
+  const keys = Object.keys(table).filter(
+    (id) => table[id].env && settings[table[id].env],
+  );
+  const tools = installed().filter((id) => Object.hasOwn(table, id));
+  rows[rows.length - 1] = {
+    name: "Your AI",
+    ok: keys.length + tools.length > 0,
+    detail: keys.length
+      ? "Key found for " + keys.join(", ") + "."
+      : tools.length
+        ? "Installed: " +
+          tools.join(", ") +
+          ". Add --provider " +
+          tools[0] +
+          "."
+        : "Sign in to claude, agy or muse, or set a key. See docs/cli.md.",
+  };
+  for (const { name, ok, skipped, detail } of rows) {
+    const why = (!ok && !skipped && causes[name]) || detail;
+    const mark = skipped ? "–" : ok ? "✓" : "✗";
+    stdout.write(printable(`${mark} ${name}: ${why}`) + "\n");
+  }
+  return rows.every(({ ok, skipped }) => ok || skipped) ? 0 : 1;
+}
+
+// One request on each line, in the same shape the app keeps.
+function recordTo(file, stderr) {
+  const record = new Record();
+  const end = record.end.bind(record);
+  record.end = (...args) => {
+    const entry = end(...args);
+    if (!entry) return;
+    try {
+      fs.appendFileSync(file, JSON.stringify(entry) + "\n", { mode: 0o600 });
+    } catch (error) {
+      stderr.write(
+        printable("Couldn’t write the record. " + error.code) + "\n",
+      );
+    }
+  };
+  return record;
 }
 
 async function main({
@@ -434,6 +599,7 @@ async function main({
     stdout.write(usage(table));
     return 0;
   }
+  if (options.doctor) return doctor({ settings, table, stdout, ...deps });
   const emit = reporter({ json: options.json, stdout, stderr });
   try {
     provider = selectProvider(options, settings, table);
@@ -452,6 +618,11 @@ async function main({
       provider,
       emit,
       slow: options.slow,
+      show: options.show,
+      check: options.check,
+      looks: options.looks,
+      minutes: options.minutes,
+      record: options.record && recordTo(options.record, stderr),
       ...deps,
       // When stdin is the terminal too, don't let it read the answer.
       async approve(...args) {

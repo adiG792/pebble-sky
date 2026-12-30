@@ -398,10 +398,10 @@ test("a stream that outlasts the request deadline reports a timeout", async () =
 });
 
 test("a server's own error never blames the model", async () => {
-  for (const [status, message] of [
-    [500, "Custom gateway returned 500."],
-    [503, "Custom gateway returned 503."],
-    [404, "Custom gateway returned 404. Check model availability."],
+  for (const [status, message, tries] of [
+    [500, "Custom gateway returned 500.", 3],
+    [503, "Custom gateway returned 503.", 3],
+    [404, "Custom gateway returned 404. Check model availability.", 1],
   ]) {
     const errors = [];
     let calls = 0;
@@ -410,8 +410,9 @@ test("a server's own error never blames the model", async () => {
       const error = { message: "private tool arguments" };
       return Response.json({ error }, { status });
     }, errors);
+    client.pause = async () => {};
     await client.ask("What is on screen?");
-    assert.deepEqual([calls, errors], [1, [message]]);
+    assert.deepEqual([calls, errors], [tries, [message]]);
   }
 });
 

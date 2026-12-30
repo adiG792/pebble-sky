@@ -76,6 +76,11 @@ test("arguments become options and one request", () => {
       model: "qwen3-vl:2b-instruct",
       json: true,
       slow: true,
+      show: false,
+      check: "long",
+      looks: undefined,
+      minutes: undefined,
+      doctor: false,
       help: false,
       request: "open the browser",
     },
@@ -1900,6 +1905,8 @@ function harness({
   createRunner,
   screen,
   remote,
+  installed,
+  createScreen,
 }) {
   const out = sink(),
     err = sink(),
@@ -1936,21 +1943,24 @@ function harness({
     patience: 60,
     driver,
     remote,
+    ...(installed && { installed }),
     approve:
       approve ??
       (async (steps) => {
         approvals.push(steps);
       }),
-    createScreen: () => ({
-      bounds: async () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
-      frame: async () => "data:image/jpeg;base64,AA==",
-      crop: async () => "data:image/png;base64,AA==",
-      // Read once before the prompt, once as it's answered in the terminal,
-      // then the user is back in the window.
-      focus: async () => (++focusReads === 2 ? "terminal" : "window-1"),
-      cursor,
-      ...screen,
-    }),
+    createScreen:
+      createScreen ??
+      (() => ({
+        bounds: async () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
+        frame: async () => "data:image/jpeg;base64,AA==",
+        crop: async () => "data:image/png;base64,AA==",
+        // Read once before the prompt, once as it's answered in the terminal,
+        // then the user is back in the window.
+        focus: async () => (++focusReads === 2 ? "terminal" : "window-1"),
+        cursor,
+        ...screen,
+      })),
     createRunner:
       createRunner ??
       ((options) => {
@@ -1970,3 +1980,118 @@ function harness({
   run.stderr = err.text;
   return run;
 }
+
+test("the new limits and choices are checked before anything runs", () => {
+  const { show, check, looks, minutes } = parse(["x"]);
+  assert.deepEqual(
+    [show, check, looks, minutes],
+    [false, "long", undefined, undefined],
+  );
+  assert.equal(parse(["--looks", "5", "--minutes=0.5", "x"]).minutes, 0.5);
+  for (const args of [
+    ["--check", "sometimes"],
+    ["--looks", "0"],
+    ["--looks", "2.5"],
+    ["--looks", "9999"],
+    ["--minutes", "soon"],
+    ["--minutes", "-1"],
+  ])
+    assert.throws(() => parse(args), { exit: 2 }, args.join(" "));
+});
+
+test("--show lets the AI point, and never click or type", async () => {
+  const said = [];
+  const run = harness({
+    argv: ["--show", "Where do I save?"],
+    async ask(client) {
+      said.push(client.preferences);
+      said.push(await client.act([{ action: "click", x: 5, y: 5 }]));
+      await client.act([{ action: "label", x: 5, y: 5, text: "Here" }]);
+      client.done("There.");
+    },
+  });
+  assert.equal(await run.code, 0);
+  assert.match(said[0], /only wants to be shown/);
+  assert.match(said[1], /^Nothing ran/);
+  assert.deepEqual(run.acts, [[{ action: "label", x: 5, y: 5, text: "Here" }]]);
+});
+
+test("--minutes ends a request that takes too long", async () => {
+  const run = harness({
+    argv: ["--minutes", "0.001", "Tidy up"],
+    ask: () => new Promise(() => {}),
+  });
+  assert.equal(await run.code, 1);
+  assert.match(run.stderr(), /The time is up/);
+});
+
+test("--record adds one line for each request, without typed text", async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pebble-sky-record-"));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  const file = path.join(folder, "log.ndjson");
+  const run = harness({
+    argv: ["--record", file],
+    stdin: "scroll down\ntype secret words\nWhat is this?\n",
+    async ask(client) {
+      await client.frame();
+      client.done("A chart.");
+    },
+  });
+  assert.equal(await run.code, 0);
+  const text = fs.readFileSync(file, "utf8");
+  const entries = text.trim().split("\n").map(JSON.parse);
+  assert.deepEqual(
+    entries.map((e) => [e.steps.map((s) => s.action), e.pictures, e.end]),
+    [
+      [["scroll"], 0, "reply"],
+      [["type"], 0, "reply"],
+      [[], 1, "reply"],
+    ],
+  );
+  if (process.platform !== "win32")
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});
+
+test("--doctor names what is missing and clicks nothing", async () => {
+  const ready = {
+    driver: { keyboardTarget: async () => "0x1" },
+    installed: () => ["claude"],
+  };
+  const good = harness({
+    argv: ["--doctor"],
+    env: {},
+    table: providers,
+    ...ready,
+    ask: assert.fail,
+  });
+  assert.equal(await good.code, 0);
+  assert.match(good.stdout(), /✓ Your AI: Installed: claude/);
+  assert.deepEqual(good.acts, []);
+
+  const bad = harness({
+    argv: ["--doctor"],
+    env: {},
+    table: providers,
+    ...ready,
+    installed: () => [],
+    screen: {
+      frame: async () => {
+        throw Error("Install import to use screen capture.");
+      },
+    },
+  });
+  assert.equal(await bad.code, 1);
+  assert.match(bad.stdout(), /✗ Screen capture: Install import/);
+  assert.match(bad.stdout(), /✗ Your AI: Sign in to claude, agy or muse/);
+  const blind = harness({
+    argv: ["--doctor"],
+    env: {},
+    table: providers,
+    ...ready,
+    createScreen: () => {
+      throw Error("No X11 display. Set DISPLAY to capture.");
+    },
+  });
+  assert.equal(await blind.code, 1);
+  assert.match(blind.stdout(), /^✗ Screen: No X11 display/);
+});

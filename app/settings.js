@@ -30,6 +30,7 @@ const languageName = (id) => {
   return entry?.native || entry?.label || tr("Automatic");
 };
 const askNames = {
+  show: "Only shows you",
   matters: "Moving, sending, buying, deleting",
   all: "Every click and keystroke",
   never: "Never asks",
@@ -159,6 +160,9 @@ const connect = async (connection, model) => {
 const section = (name, title, detail, props) =>
   opens(title, detail, () => go(name), { ...props, "data-page": name });
 
+let shownEntry = null;
+const brief = (text) =>
+  text.length > 70 ? text.slice(0, 69).trimEnd() + "…" : text;
 let checkResults = [],
   checking = false,
   checkError = false,
@@ -538,6 +542,11 @@ const pages = {
             title: tr("Never"),
             detail: tr("Pebble acts without checking with you."),
           },
+          {
+            value: "show",
+            title: tr("Only show me"),
+            detail: tr("Your AI points and explains. You do the clicking."),
+          },
         ],
         prefs.reviewMode,
         attempt((mode) => set("reviewMode", mode)),
@@ -546,7 +555,9 @@ const pages = {
         tr(
           never
             ? "A wrong click could send, buy or delete something. Stop still works at any time."
-            : "You can always say or press Stop.",
+            : prefs.reviewMode === "show"
+              ? "Commands you say yourself, like “Scroll down”, still run."
+              : "You can always say or press Stop.",
         ),
         never && "warn",
       ),
@@ -607,6 +618,20 @@ const pages = {
         "instructions",
         tr("Instructions"),
         tr("How Pebble should work with you"),
+      ),
+      section(
+        "record",
+        tr("What Pebble did"),
+        tr("Your last requests, step by step"),
+      ),
+      section(
+        "long",
+        tr("Longer tasks"),
+        tr(
+          prefs.checksResults
+            ? "Checking the result, and when to pause"
+            : "When to pause",
+        ),
       ),
       prefs.devices &&
         section(
@@ -732,6 +757,120 @@ const pages = {
       tip(tr("These happen right away, without your AI.")),
     ];
   },
+  // The same as entryText in did.js, on a page of its own.
+  record() {
+    const list = h("div", null, tip(tr("Looking…")));
+    const show = (entries) =>
+      list.replaceChildren(
+        ...(entries.length
+          ? entries.map((entry) =>
+              opens(
+                brief(requestWords(entry, tr)),
+                clock(entry.at, prefs.locale) + " · " + endWords(entry, tr),
+                () => {
+                  shownEntry = entry;
+                  go("entry");
+                },
+              ),
+            )
+          : [tip(tr("Nothing yet. Your requests show up here."))]),
+      );
+    sky.invoke("record", "list").then(show, fail);
+    return [
+      toggles(
+        tr("Keep it after quitting"),
+        tr(
+          prefs.keepRecord
+            ? "Saved on {computer} only"
+            : "Off. It’s gone when Pebble quits.",
+          { computer: here() },
+        ),
+        prefs.keepRecord,
+        attempt((on) => set("keepRecord", on)),
+      ),
+      list,
+      tip(
+        tr(
+          "No pictures, and only the length of what was typed. Pebble never sends this anywhere.",
+        ),
+      ),
+      two(
+        btn(
+          "sec",
+          tr("Clear"),
+          quietly(async () => show(await sky.invoke("record", "clear"))),
+        ),
+      ),
+    ];
+  },
+  entry() {
+    const entry = shownEntry;
+    if (!entry) return [];
+    const checked = checkWords(entry, tr);
+    return [
+      h("p.asked", { dir: "auto" }, requestWords(entry, tr)),
+      tip(clock(entry.at, prefs.locale) + " · " + endWords(entry, tr)),
+      entry.steps.length > 0 &&
+        h(
+          "ol.did",
+          null,
+          ...entry.steps.map((step) => h("li", null, stepWords(step, tr))),
+        ),
+      checked && tip(checked),
+      entry.said && h("p.said", { dir: "auto" }, entry.said),
+      tip(picturesWords(entry, tr)),
+      two(
+        btn(
+          "sec",
+          tr("Copy"),
+          quietly(() => sky.invoke("record", "copy", entry.at)),
+        ),
+      ),
+    ];
+  },
+  long() {
+    return [
+      prefs.checksResults && h(".lab", null, tr("Check the result")),
+      prefs.checksResults &&
+        choices(
+          tr("Check the result"),
+          [
+            {
+              value: "long",
+              title: tr("After longer tasks"),
+              detail: tr("Looks once more before it says it’s done."),
+              badge: tr("Suggested"),
+            },
+            {
+              value: "always",
+              title: tr("After every task"),
+              detail: tr("One more question to your AI each time."),
+            },
+            {
+              value: "never",
+              title: tr("Never"),
+              detail: tr("Quickest. You check it yourself."),
+            },
+          ],
+          prefs.checkResult,
+          attempt((mode) => set("checkResult", mode)),
+        ),
+      row(
+        tr("Pause to check with you"),
+        tr("After this many looks at the screen for one request"),
+        segments(
+          tr("Pause to check with you"),
+          [
+            [10, "10"],
+            [20, "20"],
+            [40, "40"],
+          ],
+          prefs.longest,
+          attempt((count) => set("longest", count)),
+        ),
+      ),
+    ];
+  },
   devices() {
     const { on, addresses, code, list } = prefs.devices;
     const act = (...args) =>
@@ -822,6 +961,9 @@ const titles = {
   commands: ["What you can say", "more"],
   instructions: ["Instructions", "more"],
   devices: ["Devices", "more"],
+  record: ["What Pebble did", "more"],
+  entry: ["Request", "record"],
+  long: ["Longer tasks", "more"],
 };
 
 let recording;

@@ -16,10 +16,13 @@ const {
   LocalCommands,
   oneAtATime,
   repeats,
+  mutates,
   maxRounds,
   longPause,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
+const { persist } = require("./retry");
+const { worthChecking, question, verdict, carryOn } = require("./finish-check");
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -80,6 +83,19 @@ const leavesTraces = ({ action }) => /click|^type$/.test(action);
 // What the history says about a request that never got its answer.
 const interrupted =
   "The user interrupted this before it was finished. Some of it may be done. Continue it only if the next request is about it.";
+
+// Some models send the list of steps as text inside the call. Read it only if
+// all of it is one list. It is checked like any other, before anything runs.
+function stepsOf({ steps }) {
+  if (typeof steps !== "string" || !steps.trimStart().startsWith("["))
+    return steps;
+  try {
+    const list = JSON.parse(steps);
+    return Array.isArray(list) ? list : steps;
+  } catch {
+    return steps;
+  }
+}
 
 // The calls in a reply. Nothing ran yet, so a wrong one can be corrected. An ID
 // that comes back could run something twice, so that ends the request.
@@ -191,15 +207,20 @@ class ChatCompletions {
       const seen = new Set();
       const view = new View(this);
       const past = [];
+      const ran = [];
+      const rounds = this.rounds ?? maxRounds;
       let box,
         correctionRound,
+        remark,
+        sentBack = false,
+        turns = 0,
         acted = false;
       const cannotTell = () => {
         this.unfinished = null;
         this.remember(text, unsure);
         this.done(this.tr?.(unsure) ?? unsure);
       };
-      for (let i = 0; i < maxRounds; i++) {
+      for (let i = 0; i < rounds; i++) {
         // A correction keeps the original screen binding and input baseline.
         if (i !== correctionRound) this.arm();
         if (!dialogue && i !== correctionRound) {
@@ -211,30 +232,25 @@ class ChatCompletions {
             i
               ? {
                   type: "text",
-                  text: mode || "Updated screen after your actions.",
+                  text: remark || mode || "Updated screen after your actions.",
                 }
               : prompt,
             ...(hint ? [{ type: "text", text: hint }] : []),
             { type: "image_url", image_url: { url } },
           ];
           messages.push({ role: "user", content });
+          remark = undefined;
         }
         this.status("Thinking…");
         const requestSignal = AbortSignal.any([
           turn.signal,
           AbortSignal.timeout(90000),
         ]);
-        const res = await this.request(endpoint, {
-          method: "POST",
-          redirect: "error",
-          signal: requestSignal,
-          headers: {
-            ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
-            "Content-Type": "application/json",
-            ...this.constructor.headers,
-          },
-          body: JSON.stringify(this.payload(messages, dialogue)),
-        }).catch((e) => {
+        const res = await this.send(
+          endpoint,
+          this.payload(messages, dialogue),
+          requestSignal,
+        ).catch((e) => {
           throw Error(this.failure(e));
         });
         if (!res.ok) throw Error(this.refused(res.status));
@@ -256,7 +272,7 @@ class ChatCompletions {
           calls = callsIn(message, seen, label);
           if (calls.length) {
             if (dialogue) throw wrongCall();
-            next = view.resolve(readArguments(calls[0]).steps);
+            next = view.resolve(stepsOf(readArguments(calls[0])));
           } else {
             const { content } = message;
             answer = typeof content === "string" && content.trim() && content;
@@ -291,6 +307,21 @@ class ChatCompletions {
           continue;
         }
         if (answer) {
+          const found =
+            !dialogue &&
+            worthChecking({ mode: this.checkResult, turns, answer }) &&
+            (await this.inspect(messages[0], text, ran, answer, turn));
+          if (turn.signal.aborted) return;
+          // It goes back to work once. After that, the person hears about it.
+          const missing = found?.kind === "missing" && found.free;
+          if (missing && !sentBack && i + 1 < rounds) {
+            sentBack = true;
+            messages.at(-1).content.splice(1);
+            messages.push(message);
+            remark = carryOn(found.what);
+            continue;
+          }
+          if (found?.what) answer += "\n\n" + this.doubt(found);
           this.unfinished = null;
           this.remember(text, answer, message.reasoning_content);
           if (!dialogue && desktopAsText(answer)) {
@@ -314,7 +345,11 @@ class ChatCompletions {
           ? "Read only. No input sent."
           : await view.act(next.steps);
         if (turn.signal.aborted) return;
-        if (!box && !view.unsent) acted = true;
+        if (!box && !view.unsent) {
+          acted = true;
+          ran.push(...steps);
+          if (steps.some(mutates)) turns++;
+        }
         // Scrolling on is no sign of trouble. One more item in the cart is.
         if (!view.unsent && steps.some(leavesTraces)) past.push(steps);
         messages.at(-1).content.splice(1);
@@ -341,6 +376,67 @@ class ChatCompletions {
           : e.message,
       );
     }
+  }
+  send(endpoint, payload, signal) {
+    const init = {
+      method: "POST",
+      redirect: "error",
+      signal,
+      headers: {
+        ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
+        "Content-Type": "application/json",
+        ...this.constructor.headers,
+      },
+      body: JSON.stringify(payload),
+    };
+    if (this.constructor.retries === false) return this.request(endpoint, init);
+    return persist(() => this.request(endpoint, init), {
+      signal,
+      pause: this.pause,
+      onRetry: () => this.status("Trying again…"),
+    });
+  }
+  // Looks at the result of a request, in a conversation of its own. It never
+  // gets in the way: if this fails, the answer stands as it is.
+  async inspect(system, request, steps, answer, { signal }) {
+    this.status("Checking…");
+    // The work is over for now, so using the computer is no takeover.
+    const free = this.rest?.();
+    try {
+      const image = await this.frame();
+      if (signal.aborted || !image) return;
+      const checking = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+      this.fresh?.();
+      const messages = [
+        system,
+        { role: "user", content: question({ request, steps, answer, image }) },
+      ];
+      const response = await this.send(
+        this.constructor.endpoint ?? this.endpoint,
+        this.payload(messages, !this.keepsTools),
+        checking,
+      );
+      if (!response.ok) return;
+      const { label } = this.constructor;
+      const message = await this.read(response, checking, undefined, label);
+      this.fresh?.();
+      // A call in this reply is left alone, like any other text it isn't.
+      const found = message?.tool_calls?.length
+        ? null
+        : verdict(message?.content);
+      if (!found || signal.aborted) return;
+      this.checked?.(found.kind);
+      return { ...found, free: !free || (await free()) };
+    } catch {
+      // The person gets the answer without a check.
+    }
+  }
+  doubt({ kind, what }) {
+    const text =
+      kind === "missing"
+        ? "Pebble checked. This may still be missing: {what}"
+        : "Pebble checked, but can’t tell this from the screen: {what}";
+    return this.tr?.(text, { what }) ?? text.replace("{what}", () => what);
   }
   // Services with another request format replace these two.
   payload(messages, dialogue) {

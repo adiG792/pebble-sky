@@ -113,7 +113,7 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     availableKey: () => "chatgpt",
     readKey: () => "",
     modelSettings: () => ({}),
-    reviewLevel: () => "all",
+    reviewLevel: options.reviewLevel ?? (() => "all"),
     slots: {},
   });
   if (options.capturesOff)
@@ -227,6 +227,12 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
       action,
     );
   submit.bar = fakeBar;
+  submit.record = (...args) =>
+    handles.get("record")(
+      { sender: webContents, senderFrame: webContents.mainFrame },
+      ...args,
+    );
+  submit.foreign = () => handles.get("record")({ sender: {} }, "list");
   submit.lesson = () => webContents.lesson;
   submit.retry = () => next({ sender: webContents }, "retry");
   submit.listen = () => handles.get("voice")({ sender: webContents }, false);
@@ -1632,3 +1638,122 @@ test(
     assert.equal(stored(localMachine, version + "\\None", "Value"), undefined);
   },
 );
+
+// The AI of these tests does what `plan` says through the app's own callbacks.
+function planned(plan) {
+  return class {
+    constructor(_, callbacks) {
+      Object.assign(this, callbacks);
+      this.interrupt = callbacks.cancel;
+    }
+    ask(text) {
+      return plan(this, text);
+    }
+    fail(message) {
+      this.error(message);
+    }
+    close() {}
+  };
+}
+
+test("“Only show me” holds back every click of the AI, but not the marks", async (t) => {
+  const { refusal, instruction } = require("../app/show-only");
+  const said = [];
+  let level = "show";
+  const Client = planned(async (client) => {
+    client.arm();
+    said.push(client.preferences.includes(instruction));
+    for (const steps of [
+      [{ action: "scroll", dy: 300, effect: "none" }],
+      [
+        { action: "box", x: 1, y: 1, w: 5, h: 5, effect: "none" },
+        { action: "open", text: "Safari", effect: "none" },
+      ],
+    ])
+      said.push(await client.act(steps));
+    client.done("Look at the box.");
+  });
+  const command = loadCommand(t, Client, {}, () => ({ x: 0, y: 0 }), {
+    reviewLevel: () => level,
+  });
+  t.after(() => command.stop());
+  await command({}, "Where are the captions?");
+  assert.deepEqual(said, [true, refusal, refusal]);
+  assert.deepEqual(command.record("list")[0].steps, []);
+  level = "never";
+});
+
+test("the bar can read, copy and clear what Pebble did, and nothing else can", async (t) => {
+  const Client = planned(async (client) => {
+    client.arm();
+    await client.act([{ action: "wait" }, { action: "wait" }]);
+    client.checked("done");
+    client.done("Here it is.");
+  });
+  const command = loadCommand(t, Client, { typing: () => false }, () => ({
+    x: 0,
+    y: 0,
+  }));
+  t.after(() => command.stop());
+  await command({}, "Wait a moment");
+  await command({}, "Wait again");
+  const [last, first] = command.record("list");
+  assert.deepEqual(
+    [first.request, last.request, last.end, last.said, last.checked],
+    ["Wait a moment", "Wait again", "reply", "Here it is.", "done"],
+  );
+  assert.deepEqual(
+    last.steps.map((s) => s.action),
+    ["wait", "wait"],
+  );
+  assert.throws(() => command.foreign(), /Unknown window/);
+  assert.deepEqual(command.record("clear"), []);
+  assert.deepEqual(command.record("list"), []);
+});
+
+test("Stop is part of the record, with what happened before it", async (t) => {
+  const Client = planned(async (client) => {
+    client.arm();
+    await client.act([{ action: "wait" }]);
+    await new Promise(() => {});
+  });
+  const command = loadCommand(t, Client, { typing: () => false }, () => ({
+    x: 0,
+    y: 0,
+  }));
+  command({}, "Tidy the desktop").catch(() => {});
+  while (!command.record("list").length) {
+    await tick();
+    if (command.bar.busy()) {
+      await require("node:timers/promises").setTimeout(600);
+      command.stop();
+    }
+  }
+  const [entry] = command.record("list");
+  assert.deepEqual([entry.end, entry.steps.length], ["stopped", 1]);
+});
+
+test("a last look isn't a takeover, but using the computer ends the work", async (t) => {
+  const driver = {
+    typing: () => false,
+    strokes: () => driver.pressed,
+    pressed: 3,
+  };
+  let place = { x: 5, y: 5 };
+  const free = [];
+  const Client = planned(async (client) => {
+    client.arm();
+    const rest = client.rest();
+    free.push(await rest());
+    if (process.platform === "linux") place = { x: 90, y: 90 };
+    else driver.pressed++;
+    free.push(await rest());
+    // Not a pause: the answer still comes.
+    client.done("Done.");
+  });
+  const command = loadCommand(t, Client, driver, () => place);
+  t.after(() => command.stop());
+  await command({}, "Tidy up");
+  assert.deepEqual(free, [true, false]);
+  assert.notEqual(command.last().kind, "paused");
+});

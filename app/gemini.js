@@ -143,6 +143,7 @@ class ScreenStream {
 class Gemini {
   constructor(key, callbacks, Socket = ProxiedSocket) {
     Object.assign(this, callbacks);
+    this.longest = this.rounds ?? maxRounds;
     this.Socket = Socket;
     this.direct = this.provider === "gemini";
     if (!liveModels[this.provider]?.includes(this.model))
@@ -545,7 +546,11 @@ class Gemini {
     if (single && turn.pending) return;
     // It can also send the next call while the first one still runs. The result
     // of the first one brings the new picture.
-    if (turn.pending && this.bind && turn.rounds + calls.length <= maxRounds) {
+    if (
+      turn.pending &&
+      this.bind &&
+      turn.rounds + calls.length <= this.longest
+    ) {
       const early = calls.filter(({ id }) => id && !this.seen.has(id));
       turn.rounds += early.length;
       for (const { id } of early) this.seen.add(id);
@@ -559,7 +564,7 @@ class Gemini {
       return;
     }
     if (turn.pending) throw Error("Paused. Ask to continue.");
-    if (turn.rounds + calls.length > maxRounds) throw Error(longPause);
+    if (turn.rounds + calls.length > this.longest) throw Error(longPause);
     const ids = new Set();
     let wrong;
     const batches = calls.map((c) => {

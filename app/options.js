@@ -1,8 +1,10 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
+const { modes } = require("./finish-check");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
+const reviewModes = ["show", "all", "matters", "never"];
 const flag = (value) => typeof value === "boolean";
 const options = {
   voice: flag,
@@ -12,7 +14,11 @@ const options = {
   pace: (value) => ["deliberate", "balanced", "fast"].includes(value),
   shareControls: flag,
   oneWindow: flag,
-  reviewMode: (value) => ["matters", "all", "never"].includes(value),
+  keepRecord: flag,
+  checkResult: (value) => modes.includes(value),
+  // How often an AI may look and act for one request before it checks in.
+  longest: (value) => [10, 20, 40].includes(value),
+  reviewMode: (value) => reviewModes.includes(value),
   speed: (value) => ["", "priority", "ultrafast"].includes(value),
   pointerMode: (value) => value === pointerMode(value),
   language: (value) =>

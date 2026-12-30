@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { setImmediate: tick } = require("node:timers/promises");
 const Live = require("../app/realtime");
+const { longPause } = require("../app/commands");
 
 class Socket extends EventEmitter {
   readyState = 0;
@@ -523,4 +524,32 @@ test("Realtime restricts a control click to the opted-in screen binding", async 
     assert.deepEqual(acted, []);
     client.close();
   }
+});
+
+test("Realtime pauses after as many looks as were chosen", async () => {
+  const { client, ws, acted } = setup({ rounds: 10 });
+  ws.open();
+  await client.ask("Play the game");
+  const look = (i) =>
+    client.receive({
+      type: "response.done",
+      response: {
+        metadata: { turn: String(client.generation) },
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            name: "desktop",
+            call_id: "call-" + i,
+            arguments: JSON.stringify({
+              steps: [{ action: "scroll", effect: "none", dy: 10 }],
+            }),
+          },
+        ],
+      },
+    });
+  for (let i = 0; i < 10; i++) await look(i);
+  await assert.rejects(look(10), { message: longPause });
+  assert.equal(acted.length, 10);
+  client.close();
 });

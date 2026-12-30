@@ -510,7 +510,7 @@ class Subscription {
         throw Error("Duplicate tool request.");
       (active.seen ??= new Set()).add(id);
       if (p.tool !== "desktop") throw Error("Paused. Ask to continue.");
-      if (++active.rounds > maxRounds) throw Error(longPause);
+      if (++active.rounds > (this.rounds ?? maxRounds)) throw Error(longPause);
       // Another one is still running, or it was invalid and ends the request.
       if (active.pending) {
         this.server.send({
