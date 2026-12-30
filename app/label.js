@@ -1,3 +1,8 @@
+// The display that the marks are for. It's the whole window, unless the main
+// process says that the system put the window somewhere else.
+let area;
+const areaWidth = () => area?.width ?? innerWidth;
+const areaHeight = () => area?.height ?? innerHeight;
 const inside = (value, max) => Math.max(8, Math.min(value, max - 8));
 function bubble(text) {
   const label = document.createElement("span");
@@ -23,19 +28,19 @@ function pointer() {
 function placeLabel(
   el,
   step,
-  x = (step.x * innerWidth) / 1000,
-  y = (step.y * innerHeight) / 1000,
+  x = (step.x * areaWidth()) / 1000,
+  y = (step.y * areaHeight()) / 1000,
 ) {
   const label = bubble(step.text);
   el.replaceChildren(label, pointer());
   const w = label.offsetWidth;
   const h = label.offsetHeight;
   const offset = 38;
-  const below = y < h + offset + 8 && y < innerHeight / 2;
+  const below = y < h + offset + 8 && y < areaHeight() / 2;
   el.classList.toggle("below", below);
-  label.style.left = inside(x - w / 2, innerWidth - w) - x + "px";
+  label.style.left = inside(x - w / 2, areaWidth() - w) - x + "px";
   label.style.top =
-    inside(below ? y + offset : y - offset - h, innerHeight - h) - y + "px";
+    inside(below ? y + offset : y - offset - h, areaHeight() - h) - y + "px";
 }
 // Under a box or a line, or above it near the bottom of the screen.
 function placeCaption(el, text) {
@@ -47,8 +52,8 @@ function placeCaption(el, text) {
   const h = label.offsetHeight;
   const gap = 12;
   const under = y + offsetHeight + gap;
-  const top = under + h <= innerHeight - 8 ? under : y - gap - h;
+  const top = under + h <= areaHeight() - 8 ? under : y - gap - h;
   const left = x + (offsetWidth - w) / 2;
-  label.style.left = inside(left, innerWidth - w) - x - el.clientLeft + "px";
-  label.style.top = inside(top, innerHeight - h) - y - el.clientTop + "px";
+  label.style.left = inside(left, areaWidth() - w) - x - el.clientLeft + "px";
+  label.style.top = inside(top, areaHeight() - h) - y - el.clientTop + "px";
 }

@@ -8,7 +8,7 @@ if (navigator.platform.startsWith("Win"))
 function overlayPoint({ x, y }, pixel) {
   if (pixel)
     return { x: pixel.x / devicePixelRatio, y: pixel.y / devicePixelRatio };
-  return { x: (x * innerWidth) / 1000, y: (y * innerHeight) / 1000 };
+  return { x: (x * areaWidth()) / 1000, y: (y * areaHeight()) / 1000 };
 }
 const place = (el, left, top, width, height) =>
   Object.assign(el.style, {
@@ -28,8 +28,8 @@ function drawBox(el, x, y, w, h) {
   const edge = 4;
   const left = Math.max(edge, x - 10);
   const top = Math.max(edge, y - 10);
-  const right = Math.min(innerWidth - edge, x + w + 10);
-  const bottom = Math.min(innerHeight - edge, y + h + 10);
+  const right = Math.min(areaWidth() - edge, x + w + 10);
+  const bottom = Math.min(areaHeight() - edge, y + h + 10);
   place(el, left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 }
 function drawLine(el, x, y, w, h) {
@@ -77,6 +77,12 @@ const colors = {
   white: "#ffffff",
 };
 sky.on("clear", () => document.body.replaceChildren());
+// Everything on screen moves along, also marks that are already there.
+sky.on("area", (next) => {
+  area = next;
+  document.body.style.transform =
+    next.x || next.y ? `translate(${next.x}px, ${next.y}px)` : "";
+});
 sky.on("mark", (s, pixel) => {
   if (s.action === "pointer") return movePointer(s, pixel);
   if (s.action === "tap") return tapPointer();
@@ -103,8 +109,8 @@ sky.on("mark", (s, pixel) => {
     place(el, x, y, 0, 0);
     return placeLabel(el, s, x, y);
   }
-  const w = ((s.w || 0) * innerWidth) / 1000;
-  const h = ((s.h || 0) * innerHeight) / 1000;
+  const w = ((s.w || 0) * areaWidth()) / 1000;
+  const h = ((s.h || 0) * areaHeight()) / 1000;
   if (s.action === "line") drawLine(el, x, y, w, h);
   else drawBox(el, x, y, w, h);
   if (s.text) placeCaption(el, s.text);

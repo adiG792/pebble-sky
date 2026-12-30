@@ -988,6 +988,31 @@ app
         check()
       })`);
     await waitForLabel("Hello");
+    // “label” points at 500, 400 on a scale of 1000, wherever the system put the
+    // window. A real Mac with a menu bar is where that went wrong before.
+    await wait(300);
+    const labelAt = () =>
+      overlay.webContents.executeJavaScript(
+        'document.querySelector(".label").getBoundingClientRect().toJSON()',
+      );
+    const { left, top } = await labelAt();
+    const covers = overlay.getBounds();
+    const whole = screen.getPrimaryDisplay().bounds;
+    console.log(
+      "Overlay",
+      JSON.stringify(covers),
+      JSON.stringify({ left, top }),
+    );
+    assert(Math.abs(covers.x + left - (whole.x + whole.width / 2)) < 2);
+    assert(Math.abs(covers.y + top - (whole.y + whole.height * 0.4)) < 2);
+    if (process.platform === "darwin") assert.deepEqual(covers, whole);
+    // And if it can't cover the menu bar after all, the label moves by that much.
+    const area = { x: 3, y: -39, width: whole.width, height: whole.height };
+    overlay.webContents.send("area", area);
+    await wait(50);
+    const moved = await labelAt();
+    assert.deepEqual([moved.left - left, moved.top - top], [3, -39]);
+    overlay.webContents.send("area", { ...area, x: 0, y: 0 });
     // Two identically named controls, without reading the user's windows.
     const { Guard } = require("../app/controls/guard");
     const { controlMap } = require("../app/controls/map");

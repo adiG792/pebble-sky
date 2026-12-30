@@ -135,6 +135,7 @@ const { OnDevice } = require("./on-device");
 const { Devices } = require("./devices");
 const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
+const { overlayArea } = require("./overlay-area");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { permissions, requestMicrophone, OldAccess } = require("./permissions");
 const { compact, BarBounds, trim, watchDisplays } = require("./bar-bounds");
@@ -1856,6 +1857,7 @@ function clearOverlay() {
     overlay.hide();
     if (pointing) overlay.setContentProtection(false);
     pointing = false;
+    aligned = undefined;
     overlay.webContents.send("clear");
   }
 }
@@ -2376,9 +2378,22 @@ function sendMark(step, point, bounds) {
     throw Error("Display changed. Ask again.");
   overlay.webContents.send("mark", step, { x, y });
 }
+// The display the overlay is for, and what the overlay knows about it.
+let covered, aligned;
+// Look where the overlay really is, right after it shows and whenever it moves.
+function alignOverlay() {
+  if (!mac || !covered || !overlay || overlay.isDestroyed()) return;
+  const now = overlay.getBounds?.();
+  if (!now) return;
+  const area = overlayArea(covered, now);
+  if (aligned && Object.keys(area).every((k) => area[k] === aligned[k])) return;
+  aligned = area;
+  overlay.webContents.send("area", area);
+}
 // Marks from an earlier request can still be up on another screen.
 function coverScreen() {
   const { bounds } = shared();
+  covered = bounds;
   const now = overlay.isVisible() && overlay.getBounds?.();
   if (now && ["x", "y"].every((k) => now[k] === bounds[k])) return;
   overlay.setBounds(bounds);
@@ -2389,6 +2404,7 @@ function mark(s, center) {
   if (!overlay || overlay.isDestroyed()) return;
   coverScreen();
   overlay.showInactive();
+  alignOverlay();
   if (windows && s.action === "label") {
     const bounds = monitorPixels(shared());
     sendMark(s, center ?? gridPoint(bounds, s), bounds);
@@ -2414,6 +2430,7 @@ async function showPointer({ x, y }, point, bounds) {
   overlay.setContentProtection(true);
   unseen?.show();
   overlay.showInactive();
+  alignOverlay();
   const speed = pace();
   sendMark(
     {
@@ -4617,9 +4634,13 @@ else
     });
     overlay = windowFor("overlay", {
       focusable: false,
+      // Otherwise macOS moves it down, to below the menu bar.
+      ...(mac && { enableLargerThanScreen: true }),
       ...primary().bounds,
     });
     overlay.setIgnoreMouseEvents(true);
+    if (mac)
+      for (const event of ["move", "resize"]) overlay.on(event, alignOverlay);
     if (windows)
       unseen = new Unseen({
         win: overlay,
