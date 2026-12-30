@@ -66,7 +66,7 @@ main() {
   trap 'exit 1' HUP INT TERM
   file="Pebble-Sky-$version-mac-$arch.zip"
   files="$repo/releases/download/v$version"
-  say "Downloading $name $version…"
+  say "Downloading $name ${version}…"
   curl -fL --progress-bar -o "$work/$file" "$files/$file" ||
     fail "The download didn't work. Try again, or get it from $repo/releases."
   curl -fsSL -o "$work/sums" "$files/SHA256SUMS.txt" ||

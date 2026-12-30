@@ -64,7 +64,13 @@ cp "${files}/\${url##*/}" "$out" 2>/dev/null || exit 22`,
           input: options.script ?? fs.readFileSync(script, "utf8"),
           encoding: "utf8",
           timeout: 20000,
-          env: { PATH: bin + ":" + process.env.PATH, HOME: root, TMPDIR: root },
+          // A Mac's own terminal uses UTF-8, and its sh reads names differently then.
+          env: {
+            PATH: bin + ":" + process.env.PATH,
+            HOME: root,
+            TMPDIR: root,
+            LC_ALL: "en_US.UTF-8",
+          },
         },
       );
       return { status, text: stdout + stderr };
@@ -133,6 +139,15 @@ test(
     }
   },
 );
+
+// The sh of a Mac takes the first bytes of a character such as … as part of the
+// name in front of it, so such a name needs its braces.
+test("no name in the script runs into a character such as …", () => {
+  assert.doesNotMatch(
+    fs.readFileSync(script, "utf8"),
+    /\$[A-Za-z_]\w*[^\x00-\x7f]/,
+  );
+});
 
 test("half a download of the script does nothing", { skip: windows }, (t) => {
   const whole = fs.readFileSync(script, "utf8");
