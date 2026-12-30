@@ -22,6 +22,12 @@ npm start
 | `npm run pack`           | Builds the app in `dist/`. Needs Git, CMake and a C++ compiler |
 | `npx prettier --write .` | Fixes the formatting                                           |
 
+The Mac app you build yourself, or in a fork, has an ad hoc signature. macOS takes each
+such build for a new app and asks for its permissions again. Releases are signed with one
+certificate, and `npm run test:mac-signature` checks on a Mac that an update stays the same
+app. To sign the releases of your own fork, delete `packaging/mac-certificate.crt`, put your
+repository in `package.json`, and run `node scripts/make-mac-certificate.js`.
+
 On Linux run the smoke test with `xvfb-run -a npm run smoke`.
 
 ## Where things are

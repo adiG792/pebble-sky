@@ -1389,17 +1389,24 @@ const openMicrophone = () =>
   );
 const microphoneOff = () =>
   ["settings", "restricted"].includes(permissionState().mic);
-const oldAccess =
-  mac && app.isPackaged
-    ? new OldAccess(path.join(process.resourcesPath, "../Info.plist"))
-    : null;
+// What an earlier version was allowed goes away at the first start of one with
+// another signature. Nothing asks macOS before that's done.
+let oldAccess = null;
+let accessReady = Promise.resolve();
+function clearOldAccess() {
+  if (!mac || !app.isPackaged) return;
+  oldAccess = new OldAccess(
+    path.join(process.resourcesPath, "../.."),
+    path.join(app.getPath("userData"), "signatures.json"),
+  );
+  accessReady = oldAccess.clear(permissionState());
+}
+const askMicrophone = async (openSettings) => {
+  await accessReady;
+  return requestMicrophone(systemPreferences, openSettings);
+};
 handle("permissions", async (action) => {
-  // Only for something that's off, and only after a press on its button.
-  const off = { input: "allow", screen: "allow", mic: "settings" }[action];
-  const cleared =
-    off && oldAccess && permissionState()[action] === off
-      ? await oldAccess.clear(action)
-      : false;
+  await accessReady;
   if (action === "input" && mac) {
     systemPreferences.isTrustedAccessibilityClient(true);
     if (!systemPreferences.isTrustedAccessibilityClient(false))
@@ -1428,17 +1435,13 @@ handle("permissions", async (action) => {
       "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
     );
   // Ask with the system's own prompt. A “no” comes back as the new state.
-  if (action === "askMic" && mac)
-    await requestMicrophone(systemPreferences, null).catch(() => {});
+  if (action === "askMic" && mac) await askMicrophone(null).catch(() => {});
   if (action === "mic" && mac)
-    // With the old entry gone, macOS can ask again in its own window.
-    await requestMicrophone(
-      systemPreferences,
-      cleared && permissionState().mic === "allow" ? null : openMicrophone,
-    ).catch(() => {});
+    await askMicrophone(openMicrophone).catch(() => {});
   if (action === "mic" && windows) openMicrophone();
-  // An entry from an earlier build can keep macOS from asking.
-  if (action === "sound" && mac) await oldAccess?.clear("sound");
+  // Settings just tried it, and macOS refused without asking. Without the old
+  // answer it asks again.
+  if (action === "sound" && mac) await oldAccess?.reset(["sound"]);
   if (action === "soundSettings" && mac)
     shell.openExternal(
       "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
@@ -3859,7 +3862,7 @@ ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   if (setup?.trial) {
     if (mac) {
       const { trial } = setup;
-      const allowed = await requestMicrophone(systemPreferences, null).then(
+      const allowed = await askMicrophone(null).then(
         () => true,
         () => false,
       );
@@ -3898,7 +3901,7 @@ async function startListening(requested, automatic) {
       "Pebble can’t turn this language into text on this computer yet. Type instead, or choose another language.",
     );
   if (mac)
-    await requestMicrophone(systemPreferences, null).catch((error) => {
+    await askMicrophone(null).catch((error) => {
       // Opening at login shouldn't greet anyone with a problem.
       if (automatic) return Promise.reject(Error("Cancelled"));
       throw error;
@@ -4667,6 +4670,7 @@ if (
   app.quit();
 else
   app.whenReady().then(() => {
+    clearOldAccess();
     startedAtLogin = login.launchedAtLogin();
     if (!waylandOnly) login.repair();
     const systemLanguages = app.getPreferredSystemLanguages();

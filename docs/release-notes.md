@@ -10,6 +10,10 @@ What changed is in the [changelog](https://github.com/adiG792/pebble-sky/blob/ma
 | Windows 10 or 11                              | `…-win-x64-Setup.exe` |
 | Raspberry Pi or always-on PC, to share its AI | `…-hub.zip`           |
 
+**On a Mac, coming from 0.11.1 or earlier:** macOS asks you once more to allow the
+microphone, the screen, and clicking and typing. After that it remembers, also when you
+update.
+
 The Mac and Windows `.zip` files hold the same app without an installer.
 
 **The apps aren't signed with a paid certificate**, so macOS and Windows warn you the

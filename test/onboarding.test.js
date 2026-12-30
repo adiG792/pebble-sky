@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const {
   listensOnOpen,
   saveConfig,
@@ -381,43 +382,125 @@ test("leaving out what the computer plays is offered only where it works", () =>
     assert.equal(hearsPlayback(platform, version), works, version);
 });
 
-test("an old Mac permission is removed once, and only for this app", async () => {
-  const plist = (id) =>
-    `<dict><key>CFBundleIdentifier</key>\n\t<string>${id}</string></dict>`;
-  const calls = [];
-  const make = (text, error = null) =>
-    new OldAccess(
-      "Info.plist",
-      (file, args, options, done) => {
-        calls.push([file, ...args]);
-        done(error);
-      },
-      () => {
-        if (text instanceof Error) throw text;
-        return text;
-      },
-    );
-  const old = make(plist("app.pebble.sky"));
-  assert.equal(await old.clear("input"), true);
-  assert.equal(await old.clear("input"), false);
-  assert.equal(await old.clear("screen"), true);
-  assert.equal(await old.clear("sound"), true);
-  assert.equal(await old.clear("constructor"), false);
-  const reset = ["/usr/bin/tccutil", "reset"];
-  assert.deepEqual(calls, [
-    [...reset, "Accessibility", "app.pebble.sky"],
-    [...reset, "ScreenCapture", "app.pebble.sky"],
-    [...reset, "AudioCapture", "app.pebble.sky"],
+// A Mac with its lists of permissions. Pebble's own tools run against it.
+function permissionsOfAMac({ id = "app.pebble.sky", signature, fails } = {}) {
+  const files = {
+    "Info.plist": `<dict><key>CFBundleIdentifier</key>\n\t<string>${id}</string></dict>`,
+  };
+  const mac = { signature, files, calls: [], reset: [] };
+  const disk = {
+    readFileSync(file) {
+      const text = files[path.basename(file)];
+      if (text === undefined) throw Error("ENOENT");
+      return text;
+    },
+    writeFileSync(file, text) {
+      if (mac.full) throw Error("ENOSPC");
+      files[path.basename(file)] = text;
+    },
+  };
+  const run = (file, args, options, done) => {
+    mac.calls.push([file, ...args]);
+    if (fails?.test(file)) return done(Error("failed"));
+    if (args[0] === "reset") {
+      mac.reset.push(args[1]);
+      return done(null, "Successfully reset", "");
+    }
+    done(null, mac.signature, "Executable=/Applications/Pebble Sky.app/…\n");
+  };
+  mac.start = (state) =>
+    new OldAccess("/Applications/Pebble Sky.app", "/home/signatures.json", {
+      run,
+      disk,
+    }).clear({ input: "allow", screen: "allow", mic: "allow", ...state });
+  mac.old = () =>
+    new OldAccess("/Applications/Pebble Sky.app", "", { run, disk });
+  return mac;
+}
+const adHoc = (hash) => `# designated => cdhash H"${hash}"\n`;
+const certified = `designated => identifier "app.pebble.sky" and certificate leaf = H"ab12"\n`;
+
+test("old Mac permissions go at the first start of a new signature, once", async () => {
+  const mac = permissionsOfAMac({ signature: adHoc("01") });
+  assert.deepEqual(await mac.start({ mic: "settings" }), [
+    "input",
+    "screen",
+    "mic",
+    "sound",
   ]);
-  // Without its own ID, it must not run at all. That would reset every app.
-  calls.length = 0;
-  for (const text of ["", plist(""), plist("All"), plist("a b.c"), Error("x")])
-    assert.equal(await make(text).clear("mic"), false);
-  assert.equal(calls.length, 0);
-  assert.equal(
-    await make(plist("app.pebble.sky"), Error("failed")).clear("mic"),
-    false,
-  );
+  assert.deepEqual(mac.calls, [
+    ["/usr/bin/codesign", ...["-d", "-r-", "/Applications/Pebble Sky.app"]],
+    ...["Accessibility", "ScreenCapture", "Microphone", "AudioCapture"].map(
+      (list) => ["/usr/bin/tccutil", "reset", list, "app.pebble.sky"],
+    ),
+  ]);
+  // The same app again. Whatever is off now, the entry can be a fresh one that
+  // macOS tells this app about only after a restart.
+  mac.reset.length = 0;
+  assert.deepEqual(await mac.start({ mic: "settings" }), []);
+  // Another build with an ad hoc signature is another app to macOS.
+  mac.signature = adHoc("02");
+  assert.deepEqual(await mac.start(), ["input", "screen", "sound"]);
+  // The move to a certificate is the last time. Later versions carry the same.
+  mac.signature = certified;
+  mac.reset.length = 0;
+  await mac.start();
+  assert.equal(mac.reset.length, 3);
+  for (let version = 0; version < 3; version++) await mac.start();
+  assert.equal(mac.reset.length, 3);
+  // Going back to a build from before doesn't take anything away either.
+  mac.signature = adHoc("02");
+  assert.deepEqual(await mac.start(), []);
+});
+
+test("a permission that counts is never removed", async () => {
+  const ready = { input: "ready", screen: "ready", mic: "ready" };
+  const mac = permissionsOfAMac({ signature: certified });
+  assert.deepEqual(await mac.start(ready), []);
+  const other = permissionsOfAMac({ signature: certified });
+  await other.start({ ...ready, screen: "allow" });
+  assert.deepEqual(other.reset, ["ScreenCapture", "AudioCapture"]);
+  // What the owner of the Mac decided stays.
+  const managed = permissionsOfAMac({ signature: certified });
+  await managed.start({ ...ready, mic: "restricted" });
+  assert.deepEqual(managed.reset, []);
+});
+
+test("without an ID, a signature or a note, nothing is reset", async () => {
+  // tccutil without an ID would reset every app.
+  for (const id of ["", "All", "a b.c"]) {
+    const mac = permissionsOfAMac({ id, signature: certified });
+    assert.deepEqual(await mac.start(), []);
+    assert.deepEqual(await mac.old().reset(["sound"]), []);
+    assert.deepEqual(mac.reset, []);
+  }
+  const gone = permissionsOfAMac({ signature: certified });
+  delete gone.files["Info.plist"];
+  assert.deepEqual(await gone.start(), []);
+  for (const options of [
+    { signature: "code object is not signed at all" },
+    { signature: certified, fails: /codesign/ },
+  ]) {
+    const mac = permissionsOfAMac(options);
+    assert.deepEqual(await mac.start(), []);
+    assert.deepEqual(mac.reset, []);
+  }
+  const full = permissionsOfAMac({ signature: certified });
+  full.full = true;
+  assert.deepEqual(await full.start(), []);
+  assert.deepEqual(full.reset, []);
+  // A damaged list counts as none.
+  const damaged = permissionsOfAMac({ signature: certified });
+  damaged.files["signatures.json"] = "{";
+  assert.equal((await damaged.start()).length, 3);
+  const failed = permissionsOfAMac({ signature: certified, fails: /tccutil/ });
+  assert.deepEqual(await failed.start(), []);
+});
+
+test("macOS asks again about the Mac's sound after a no", async () => {
+  const mac = permissionsOfAMac({ signature: certified });
+  assert.deepEqual(await mac.old().reset(["sound"]), ["sound"]);
+  assert.deepEqual(mac.reset, ["AudioCapture"]);
 });
 
 test("builds from source never share an ID with the installed app", () => {

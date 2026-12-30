@@ -11,6 +11,17 @@ Good things to report: a way around a question Pebble should ask, input after St
 data sent somewhere the README doesn't mention, a way into the device or hub
 connection, or a download that differs from its checksum.
 
+## How the Mac app is signed
+
+Every release for the Mac carries the same self-made certificate, so macOS recognises an
+update and keeps what you allowed. Its public half is in
+[`packaging/mac-certificate.crt`](packaging/mac-certificate.crt). Apple didn't check it, so
+it doesn't replace the checksum. To see it on an installed app:
+`codesign -d -r- "/Applications/Pebble Sky.app"`.
+
+The key is only in this repository's GitHub secrets. An app signed with it could use what
+you allowed Pebble Sky, so a report that it leaked is urgent.
+
 ## Before you let it act
 
 An AI can misread a request, choose the wrong button, or follow instructions hidden

@@ -48,10 +48,20 @@ jobs:
         with:
           path: vendor
           key: ${{ steps.servers.outputs.cache-primary-key }}
+      # The same certificate for every release, so what people allowed on their
+      # Mac stays after an update. A fork without the key signs ad hoc.
+      - name: Get the certificate ready
+        if: runner.os == 'macOS'
+        run: node scripts/mac-signature.js keychain
+        env:
+          MAC_SIGNING_KEY: ${{ secrets.MAC_SIGNING_KEY }}
       - name: Build the app
         run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Put the certificate away
+        if: always() && runner.os == 'macOS'
+        run: node scripts/mac-signature.js remove
       - name: Check that the Mac app is sealed and starts
         if: runner.os == 'macOS'
         run: |
@@ -61,6 +71,20 @@ jobs:
           sleep 15
           kill -0 $pid
           kill $pid
+      - name: Check that Mac permissions stay after the update
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ matrix.name }}
+        run: |
+          app=$(echo dist/mac*/"Pebble Sky.app")
+          node scripts/mac-signature.js check "$app"
+          if ! gh release download --repo "$GITHUB_REPOSITORY" --pattern "*-$NAME.zip" --dir before; then
+            echo "::warning::There is no earlier release to compare with."
+            exit 0
+          fi
+          ditto -x -k before/*.zip before
+          node scripts/mac-signature.js check "$app" "before/Pebble Sky.app"
       - name: Check that the Windows app starts
         if: runner.os == 'Windows'
         shell: pwsh

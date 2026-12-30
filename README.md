@@ -94,9 +94,25 @@ On 27.3, press **+** below the list, choose Pebble Sky, choose **Override System
 Protections**, press **OK** at each line, then **Allow System & App Protection Override**,
 enter your password, and choose **Modify Settings**.
 
-After an update, macOS may ask for these permissions again, because the app has no Apple
-certificate. If a switch is on and Pebble still says it's off, remove Pebble Sky from the
-list with **−** and add it again.
+If a switch is on and Pebble still says it's off, remove Pebble Sky from the list with
+**−** and add it again.
+
+</details>
+
+<details>
+<summary>When macOS asks for permissions again</summary>
+
+What you allow stays allowed when you update, from 0.11.2 on. **The update to 0.11.2 itself
+asks for everything once more:** the microphone, the screen, and clicking and typing. Older
+versions each had a different signature, so macOS took every update for a new app. Now they
+all carry the same one.
+
+Two questions can still come back, and Pebble can't change that:
+
+- About once a month, macOS asks whether Pebble may go on seeing your screen. It asks this
+  about every app that does.
+- After an update, macOS may ask for your login password once, so Pebble can read the API
+  keys you saved.
 
 </details>
 

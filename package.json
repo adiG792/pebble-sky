@@ -1,7 +1,7 @@
 {
   "name": "pebble-sky",
   "productName": "Pebble Sky",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "private": true,
   "description": "Say it or type it, and your computer does it",
   "author": "Pebble Sky contributors",
@@ -18,6 +18,7 @@
     "whisper": "node scripts/whisper.js",
     "test:whisper": "node scripts/check-whisper.js",
     "test:llama": "node scripts/check-llama.js",
+    "test:mac-signature": "node scripts/check-mac-signature.js",
     "smoke:browser": "node scripts/run-window.js browser-smoke",
     "smoke": "node scripts/start.js scripts/smoke.js",
     "dist:linux": "electron-builder --linux AppImage --x64 --publish never --config.appImage.artifactName='Pebble-Sky-${version}-linux-x64.${ext}' && electron-builder --linux tar.gz --x64 --publish never",
@@ -74,6 +75,7 @@
         "!node_modules/@koromix/koffi-linux-*/**"
       ],
       "identity": "-",
+      "sign": "./scripts/sign-mac.js",
       "notarize": false
     },
     "win": {

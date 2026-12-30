@@ -1,5 +1,15 @@
 # Changes
 
+## 0.11.2
+
+- **Your Mac remembers what you allowed.** Every update used to make macOS forget the
+  microphone, the screen, and clicking and typing. From now on all versions carry the
+  same signature, so what you allow stays. **This update asks for all of it one last
+  time.**
+- Pebble doesn't take back a permission that you gave a moment ago. That could happen if
+  you turned on the screen in System Settings and pressed Turn on access in Pebble
+  before a restart.
+
 ## 0.11.1
 
 - **Marks sit where they belong on a Mac.** Boxes and labels were too low by the

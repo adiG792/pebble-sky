@@ -37,3 +37,6 @@ jobs:
       - name: Drive the real app
         if: runner.os != 'Linux'
         run: npm run smoke
+      - name: An update is the same app to macOS
+        if: runner.os == 'macOS'
+        run: npm run test:mac-signature
