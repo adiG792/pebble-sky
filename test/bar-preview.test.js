@@ -29,7 +29,7 @@ function loadBar(options = {}) {
       offsetHeight: 42,
       offsetWidth: 80,
       scrollTop: 0,
-      hidden: ["sheet", "settings"].includes(id),
+      hidden: ["sheet", "settings", "mute"].includes(id),
       classList: {
         toggle: (name, on) => classes[on ? "add" : "delete"](name),
         contains: (name) => classes.has(name),
@@ -115,6 +115,7 @@ function loadBar(options = {}) {
         processors.push(this);
       }
     },
+    MediaStreamTrackProcessor: options.TrackProcessor,
     Wave: class {
       start() {}
       stop() {}
@@ -169,6 +170,7 @@ function loadBar(options = {}) {
   return {
     get,
     sent,
+    run: (code) => vm.runInContext(code, sandbox),
     processors,
     active: () => sandbox.document.activeElement,
     text: (id) => text(get(id)),
@@ -1487,4 +1489,310 @@ test("pointing at the bar shows Settings without moving the microphone", async (
   get("prompt").value = "scroll down";
   get("prompt").oninput();
   assert.equal(bar.style.width, "320px");
+});
+
+// Microphones that remember how they were asked for and whether they're off.
+function microphones(refuse = () => false) {
+  const opened = [];
+  return {
+    opened,
+    live: () => opened.filter(({ track }) => track.readyState === "live"),
+    async getUserMedia({ audio }) {
+      const how = audio.echoCancellation?.exact ?? audio.echoCancellation;
+      if (refuse(how)) throw Error("OverconstrainedError");
+      const track = {
+        readyState: "live",
+        stop: () => (track.readyState = "ended"),
+      };
+      opened.push({ how, track });
+      return { getTracks: () => [track], getAudioTracks: () => [track] };
+    },
+  };
+}
+const flush = () => new Promise(setImmediate);
+
+test("one press on Mute turns the microphone itself off, the next one on again", async (t) => {
+  const mics = microphones();
+  const { get, text, sent, submit, processors, ui } = loadBar({
+    getUserMedia: mics.getUserMedia,
+  });
+  t.after(() => ui("reset"));
+  assert.equal(get("mute").hidden, true);
+  await submit();
+  assert.equal(get("mute").hidden, false);
+  assert.equal(get("mute").getAttribute("aria-label"), "Mute microphone");
+  assert.equal(get("wave").hidden, false);
+  await ui("partial", "open the");
+  get("mute").onclick();
+  // Off means off: no track is live, and a late block goes nowhere.
+  assert.equal(mics.live().length, 0);
+  processors[0].port.onmessage({ data: new ArrayBuffer(960) });
+  assert.deepEqual(sent, [["mute", true]]);
+  assert.equal(text("words"), "Muted");
+  assert.equal(get("words").hidden, false);
+  assert.equal(get("wave").hidden, true);
+  assert.equal(get("bar").classList.contains("muted"), true);
+  assert.equal(get("bar").classList.contains("listening"), false);
+  assert.equal(get("mute").classList.contains("muted"), true);
+  assert.equal(get("mute").getAttribute("aria-label"), "Unmute microphone");
+  // The end of what was heard before must not come back.
+  await ui("partial", "open the mail");
+  assert.equal(text("words"), "Muted");
+  get("mute").onclick();
+  await flush();
+  assert.equal(mics.live().length, 1);
+  assert.equal(get("wave").hidden, false);
+  assert.equal(get("bar").classList.contains("muted"), false);
+  const data = new ArrayBuffer(960);
+  processors.at(-1).port.onmessage({ data });
+  assert.deepEqual(sent, [
+    ["mute", true],
+    ["mute", false],
+    ["audio", data],
+  ]);
+});
+
+test("Mute works while the microphone is still opening", async (t) => {
+  const late = [];
+  const { get, submit, ui, sent } = loadBar({
+    getUserMedia: () => {
+      const { promise, resolve } = Promise.withResolvers();
+      const track = { stop: () => (track.off = true) };
+      late.push({
+        track,
+        open: () =>
+          resolve({ getTracks: () => [track], getAudioTracks: () => [track] }),
+      });
+      return promise;
+    },
+  });
+  t.after(() => ui("reset"));
+  const opening = submit();
+  await flush();
+  get("mute").onclick();
+  get("mute").onclick();
+  await flush();
+  assert.equal(late.length, 2);
+  // The first one arrives after all. Only the second may stay on.
+  late[1].open();
+  late[0].open();
+  await opening;
+  await flush();
+  assert.equal(late[0].track.off, true);
+  assert.equal(late[1].track.off, undefined);
+  get("mute").onclick();
+  assert.equal(late[1].track.off, true);
+  assert.deepEqual(
+    sent.map(([, on]) => on),
+    [true, false, true],
+  );
+});
+
+test("work goes on while muted, and Pebble doesn't listen on its own", async (t) => {
+  const mics = microphones();
+  const { get, ui, submit, key, sent, text } = loadBar({
+    getUserMedia: mics.getUserMedia,
+    settings: true,
+    prefs: {
+      onboarded: true,
+      configured: true,
+      autoListen: true,
+      platform: "darwin",
+      permissions: { mic: "ready" },
+    },
+  });
+  t.after(() => ui("reset"));
+  await submit();
+  await ui("busy", true);
+  await ui("status", "Looking…");
+  get("mute").onclick();
+  assert.equal(text("words"), "Looking…");
+  assert.equal(get("stop").hidden, false);
+  assert.equal(get("bar").classList.contains("muted"), true);
+  await ui("end", { kind: "missed", text: "" });
+  await ui("busy", false);
+  assert.equal(text("words"), "Muted");
+  await ui("reset");
+  assert.equal(mics.opened.length, 1);
+  await ui("opened");
+  await flush();
+  // The button stays, crossed out, in the place of the microphone.
+  assert.equal(get("mute").hidden, false);
+  assert.equal(get("go").hidden, true);
+  await submit();
+  assert.equal(mics.opened.length, 1);
+  // Typing works as always.
+  get("prompt").value = "Open Mail";
+  get("prompt").oninput();
+  assert.equal(get("mute").hidden, true);
+  assert.equal(get("go").hidden, false);
+  await submit();
+  assert.deepEqual(sent.at(-1), ["command", "Open Mail"]);
+  await ui("reset");
+  get("prompt").value = "";
+  get("prompt").oninput();
+  // Asking to speak ends it.
+  key({ key: "d", metaKey: true, preventDefault() {} });
+  await flush();
+  assert.deepEqual(sent.at(-1), ["mute", false]);
+  assert.equal(mics.live().length, 1);
+});
+
+test("Mute has a shortcut in the bar, and the menu changes it too", async (t) => {
+  for (const [platform, held, title] of [
+    ["darwin", "metaKey", "Mute microphone (⇧⌘M)"],
+    ["win32", "ctrlKey", "Mute microphone (Ctrl+Shift+M)"],
+  ]) {
+    const mics = microphones();
+    const { get, submit, key, sent, ui } = loadBar({
+      getUserMedia: mics.getUserMedia,
+      prefs: { platform, permissions: {} },
+    });
+    t.after(() => ui("reset"));
+    const press = (more) =>
+      key({ key: "M", shiftKey: true, preventDefault() {}, ...more });
+    // Nothing to mute yet.
+    press({ [held]: true });
+    assert.deepEqual(sent, []);
+    await submit();
+    assert.equal(get("mute").title, title);
+    press({ [held]: true });
+    press({ [held]: true, repeat: true });
+    assert.deepEqual(sent, [["mute", true]]);
+    assert.equal(mics.live().length, 0);
+    // The menu has already told the main process.
+    await ui("muted", false);
+    await flush();
+    assert.equal(mics.live().length, 1);
+    await ui("muted", true);
+    assert.equal(mics.live().length, 0);
+    assert.equal(sent.length, 1);
+  }
+});
+
+test("a muted microphone is still muted when the bar starts", async () => {
+  const { get, ui, run } = loadBar({ settings: true });
+  run("prefs = undefined");
+  const next = { muted: true, language: "en", permissions: {} };
+  run(`applyPrefs(${JSON.stringify(next)})`);
+  assert.equal(get("mute").classList.contains("muted"), true);
+  assert.equal(get("mute").hidden, false);
+  await ui("muted", false);
+  // Older settings that arrive later don't turn it off again.
+  run(`applyPrefs(${JSON.stringify(next)})`);
+  assert.equal(get("mute").hidden, true);
+});
+
+test("the sound of other apps is only left out if somebody turned that on", async (t) => {
+  for (const [ignoreSound, how] of [
+    [false, true],
+    [true, "all"],
+  ]) {
+    const mics = microphones();
+    const { submit, ui } = loadBar({
+      getUserMedia: mics.getUserMedia,
+      prefs: { ignoreSound, permissions: {} },
+    });
+    t.after(() => ui("reset"));
+    await submit();
+    assert.deepEqual(
+      mics.opened.map((mic) => mic.how),
+      [how],
+    );
+  }
+});
+
+test("Pebble still hears if the sound of other apps can't be left out", async (t) => {
+  // The system can't do it.
+  {
+    const mics = microphones((how) => how === "all");
+    const { submit, ui, sent } = loadBar({
+      getUserMedia: mics.getUserMedia,
+      prefs: { ignoreSound: true, permissions: {} },
+    });
+    t.after(() => ui("reset"));
+    await submit();
+    assert.deepEqual(
+      mics.opened.map((mic) => mic.how),
+      [true],
+    );
+    assert.deepEqual(sent, []);
+  }
+  // macOS doesn't allow it and ends the microphone a moment later.
+  {
+    const mics = microphones();
+    const { submit, ui, sent, get } = loadBar({
+      getUserMedia: mics.getUserMedia,
+      prefs: { ignoreSound: true, permissions: {} },
+    });
+    t.after(() => ui("reset"));
+    await submit();
+    mics.opened[0].track.onended();
+    await flush();
+    assert.deepEqual(
+      mics.opened.map((mic) => mic.how),
+      ["all", true],
+    );
+    assert.equal(mics.live().length, 1);
+    assert.deepEqual(sent, [["next", "sound:refused"]]);
+    assert.equal(get("wave").hidden, false);
+    // Losing the microphone itself still ends voice.
+    mics.opened[1].track.onended();
+    assert.deepEqual(sent.at(-1), ["stop", "microphone"]);
+  }
+});
+
+test("Turn on tries it first, and says what to do if macOS refuses", async (t) => {
+  for (const { answers, set, title, cleared } of [
+    { answers: [true], set: true, cleared: false },
+    // An entry of an earlier build. After removing it, macOS asks again.
+    { answers: [false, true], set: true, cleared: true },
+    { answers: [false, false], title: "That didn’t work", cleared: true },
+  ]) {
+    const mics = microphones();
+    const calls = [];
+    const left = [...answers];
+    const { run, ui, buttons, text } = loadBar({
+      getUserMedia: mics.getUserMedia,
+      settings: true,
+      prefs: {
+        platform: "darwin",
+        canIgnoreSound: true,
+        permissions: { mic: "ready" },
+      },
+      invoke: async (...args) => void calls.push(args),
+      TrackProcessor: class {
+        constructor() {
+          const works = left.shift();
+          this.readable = {
+            getReader: () => ({
+              async read() {
+                await new Promise((resolve) => setTimeout(resolve, 60));
+                return works
+                  ? { value: { close() {} } }
+                  : { value: undefined, done: true };
+              },
+              async cancel() {},
+            }),
+          };
+        }
+      },
+    });
+    t.after(() => ui("reset"));
+    await run("turnOnSound()");
+    assert.equal(left.length, 0);
+    assert.equal(mics.live().length, 0, "it only tries");
+    assert.equal(
+      calls.some(([name, action]) => name === "permissions" && action),
+      cleared,
+    );
+    assert.deepEqual(
+      calls.filter(([name]) => name === "set"),
+      set ? [["set", "ignoreSound", true]] : [],
+    );
+    if (!title) continue;
+    assert.match(text("sheet"), /That didn’t work.*hears you as before/);
+    await buttons()[0].onclick();
+    assert.deepEqual(calls.at(-1), ["permissions", "soundSettings"]);
+  }
 });

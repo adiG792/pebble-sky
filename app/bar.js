@@ -3,7 +3,8 @@ const input = $("prompt");
 const panel = $("bar");
 const closeReply = $("close-reply");
 let practice = "";
-const lastBarButton = () => ($("go").hidden ? $("gear") : $("go"));
+const lastBarButton = () =>
+  [$("go"), $("mute")].find((button) => !button.hidden) ?? $("gear");
 const wave = new Wave($("wave"));
 closeReply.append(draw("close"));
 $("go").append(draw("mic"));
@@ -18,6 +19,8 @@ let prefs,
   hint = "",
   over = false,
   voice = false,
+  // The microphone stays off until the person turns it on again.
+  muted = false,
   audioReady = false,
   busy = false,
   stream,
@@ -40,18 +43,21 @@ let size = { width: 240, height: 42 },
 const measure = document.createElement("canvas").getContext("2d");
 function wantedWidth() {
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
+  const more = $("mute").hidden ? 0 : 39;
   // Pointing at the bar shows Settings in the field's room. Growing from the
   // center would move the microphone out from under the pointer.
   if (mode === "idle" && (!hint || input.value)) return input.value ? 320 : 240;
-  if (mode === "listening" && !said) return 190;
+  if (mode === "listening" && !said) return 190 + more;
   const style = getComputedStyle(input);
   measure.font = style.font || style.fontSize + " sans-serif";
   const extra = { listening: 180, paused: 88 + $("carry").offsetWidth };
   return Math.min(
-    400,
+    400 + more,
     Math.max(
       220,
-      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 118),
+      Math.ceil(measure.measureText(said || hint).width) +
+        (extra[mode] || 118) +
+        more,
     ),
   );
 }
@@ -93,7 +99,9 @@ function refresh() {
     "wide",
     idle && (over || typed || !$("settings").hidden),
   );
-  panel.classList.toggle("listening", mode === "listening");
+  // Listening with the microphone off. The words say so where the wave was.
+  const deaf = muted && mode === "listening" && !said;
+  panel.classList.toggle("listening", mode === "listening" && !muted);
   panel.classList.toggle("heard", mode === "listening" && !!said);
   // An input method such as Korean only works in a field that has the
   // keyboard. While typing is possible the field is there, only unseen.
@@ -112,10 +120,10 @@ function refresh() {
   closeReply.hidden = !!lesson || !hasReply || !idle || running;
   closeReply.title = tr("Close");
   closeReply.setAttribute("aria-label", closeReply.title);
-  $("words").hidden = idle || (mode === "listening" && !said);
-  $("words").textContent = said;
+  $("words").hidden = idle || (mode === "listening" && !said && !muted);
+  $("words").textContent = deaf ? tr("Muted") : said;
   $("rec").hidden = !recording;
-  $("wave").hidden = mode !== "listening";
+  $("wave").hidden = mode !== "listening" || muted;
   $("gear").hidden = !idle || !!prefs?.wayland;
   const open = !$("settings").hidden;
   $("gear").replaceChildren(draw(open ? "close" : "gear"));
@@ -128,16 +136,28 @@ function refresh() {
   // Typing works without a microphone. The button then sends what's written.
   const voiceOff =
     !!lesson || prefs?.oneWindow || prefs?.wayland || prefs?.voice === false;
+  // While it's muted, one button both says so and turns it on again.
+  $("mute").hidden = !(
+    voice ||
+    (muted && idle && !running && !typed && !voiceOff)
+  );
+  $("mute").classList.toggle("muted", muted);
+  $("mute").replaceChildren(draw(muted ? "muted" : "mic"));
+  const label = tr(muted ? "Unmute microphone" : "Mute microphone");
+  const keys = prefs?.platform === "darwin" ? "⇧⌘M" : "Ctrl+Shift+M";
+  $("mute").title = `${label} (${keys})`;
+  $("mute").setAttribute("aria-label", label);
+  panel.classList.toggle("muted", !$("mute").hidden && muted);
   $("go").hidden =
     running || recording || ["paused", "done"].includes(mode)
       ? true
-      : voiceOff && !typed;
+      : (voiceOff || muted) && !typed;
   $("go").classList.toggle("mic", !typed);
   $("go").classList.toggle("stop", typed);
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
   $("go").title = tr(typed ? "Send" : "Start listening");
   $("go").setAttribute("aria-label", $("go").title);
-  if (mode === "listening") wave.start();
+  if (mode === "listening" && !muted) wave.start();
   else wave.stop();
   // The button that had the keyboard may just have gone.
   const at = document.activeElement;
@@ -155,7 +175,9 @@ function show(next, text = "") {
   said = text;
   hint = "";
   if (!["idle", "listening"].includes(next)) closeSheet();
-  announce(next === "listening" ? tr("Listening") : text);
+  announce(
+    next !== "listening" ? text : tr(muted ? "Microphone muted" : "Listening"),
+  );
   refresh();
 }
 // The button of a pause that Enter in the empty bar presses.
@@ -262,6 +284,9 @@ function notice({ title, text, left, right }) {
       closeSheet();
       refresh();
       if (b.act === "settings") openSettings(b.page);
+      else if (b.act === "sound") turnOnSound();
+      else if (b.act === "soundSettings")
+        sky.invoke("permissions", b.act).catch(fail);
       else if (b.act === "mic") sky.invoke("permissions", "mic").catch(fail);
       else sky.send("next", b.act);
     });
@@ -273,7 +298,7 @@ function notice({ title, text, left, right }) {
     (left || right) && two(...buttons.filter(Boolean)),
   );
   if (right?.act === "carry") carryOn = buttons[1];
-  announce(title + ". " + text);
+  announce(title + (/[?？]$/.test(title) ? " " : ". ") + text);
 }
 // Something to say when the bar has nothing else to show. It never covers a
 // reply, a problem or Settings, and never interrupts listening.
@@ -360,11 +385,7 @@ function releaseDisplay() {
 function reset() {
   version++;
   releaseDisplay();
-  clearTimeout(audioTimer);
-  context?.close();
-  context = null;
-  stream?.getTracks().forEach((t) => t.stop());
-  stream = null;
+  closeMicrophone();
   voice = audioReady = busy = waiting = false;
   if (!["idle", "done", "paused"].includes(mode)) show("idle");
   refresh();
@@ -376,30 +397,41 @@ function stopListening() {
   reset();
   sky.send("stop");
 }
-let silent = false;
-async function startVoice(automatic, trialId) {
-  const v = version;
-  const session = await sky.invoke("voice", automatic, trialId);
-  if (v !== version || !session) return;
-  voice = true;
-  show("listening");
-  const mic = await navigator.mediaDevices
-    .getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-      },
-    })
-    .catch(() => null);
-  if (v !== version) {
+// Turns the microphone itself off. The light or dot of the system goes out too.
+function closeMicrophone() {
+  micVersion++;
+  clearTimeout(audioTimer);
+  context?.close();
+  context = null;
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+  audioReady = false;
+}
+// “all” also takes out what other apps play, such as a video. Where the system
+// can't do that, or doesn't allow it, the microphone works as it did before.
+const listenWith = (echoCancellation) =>
+  navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation, noiseSuppression: true },
+  });
+let silent = false,
+  micVersion = 0,
+  rate = 24000,
+  automaticStart = false;
+async function openMicrophone(clean = !!prefs?.ignoreSound) {
+  const v = version,
+    m = ++micVersion;
+  const current = () => v === version && m === micVersion;
+  const all = clean && (await listenWith({ exact: "all" }).catch(() => null));
+  const mic =
+    all || (current() && (await listenWith(true).catch(() => null))) || null;
+  if (!current()) {
     mic?.getTracks().forEach((t) => t.stop());
     return;
   }
   // No microphone is connected, or the system or another app keeps it. Opening
   // the bar says so once. Later only somebody who asks to speak hears about it.
   if (!mic) {
-    const known = automatic && silent;
+    const known = automaticStart && silent;
     silent = true;
     sky.send("stop", ...(known ? [] : ["microphone"]));
     return reset();
@@ -407,32 +439,48 @@ async function startVoice(automatic, trialId) {
   silent = false;
   stream = mic;
   function audioFailed() {
-    if (v !== version) return;
+    if (!current()) return;
     sky.send("stop", "microphone");
     // Drop queued audio and release capture before the main process replies.
     reset();
   }
   const track = mic.getAudioTracks()[0];
-  if (!track || track.readyState === "ended") return audioFailed();
-  track.onended = audioFailed;
+  // macOS ends the microphone right away if it doesn't let Pebble hear the
+  // sound of other apps, or after a while if nobody answers its question. Go on
+  // without that. If the microphone itself is gone, opening it again says so.
+  const opened = performance.now();
+  function ended() {
+    if (!current()) return;
+    if (!all || performance.now() - opened > 20000) return audioFailed();
+    closeMicrophone();
+    sky.send("next", "sound:refused");
+    return openMicrophone(false).catch(() => {
+      sky.send("stop", "microphone");
+      reset();
+    });
+  }
+  if (!track || track.readyState === "ended") return ended();
+  track.onended = ended;
   // Even complete silence produces a block every 20 ms. Start the deadline
   // after permission is granted, and avoid scheduling a timer per block.
   let lastBlock = performance.now();
   function checkAudio() {
-    if (v !== version) return;
+    if (!current()) return;
     const remaining = 5000 - (performance.now() - lastBlock);
     if (remaining <= 0) return audioFailed();
     audioTimer = setTimeout(checkAudio, remaining);
   }
   checkAudio();
-  const rate = session.rate || 24000;
-  context = new AudioContext({ sampleRate: rate });
-  await context.audioWorklet.addModule("audio.js");
-  if (v !== version) return;
-  const processor = new AudioWorkletNode(context, "pcm");
+  const own = (context = new AudioContext({ sampleRate: rate }));
+  // Muting closes it, maybe while it's still getting ready.
+  await own.audioWorklet.addModule("audio.js").catch((error) => {
+    if (current()) throw error;
+  });
+  if (!current()) return;
+  const processor = new AudioWorkletNode(own, "pcm");
   processor.onprocessorerror = audioFailed;
   processor.port.onmessage = ({ data }) => {
-    if (!voice || v !== version) return;
+    if (!voice || !current()) return;
     if (data?.byteLength !== rate / 25) return audioFailed();
     lastBlock = performance.now();
     if (!audioReady) {
@@ -442,11 +490,43 @@ async function startVoice(automatic, trialId) {
     wave.set(loudness(data));
     sky.send("audio", data);
   };
-  context
-    .createMediaStreamSource(stream)
-    .connect(processor)
-    .connect(context.destination);
-  await context.resume();
+  own.createMediaStreamSource(mic).connect(processor).connect(own.destination);
+  await own.resume().catch((error) => {
+    if (current()) throw error;
+  });
+}
+// One press turns the microphone off, the next one on again. What Pebble is
+// doing goes on, and so does the session, so it hears you again at once.
+function setMuted(on) {
+  if (muted === on) return;
+  muted = on;
+  if (on) closeMicrophone();
+  else if (voice)
+    openMicrophone().catch((e) => {
+      sky.send("stop");
+      fail(e);
+    });
+  if (mode === "listening") show("listening");
+  else {
+    announce(tr(on ? "Microphone muted" : "Microphone on"));
+    refresh();
+  }
+}
+function toggleMute() {
+  setMuted(!muted);
+  sky.send("mute", muted);
+  // Without a session, this is the microphone button.
+  if (!muted && !voice) beginVoice();
+}
+async function startVoice(automatic, trialId) {
+  const v = version;
+  const session = await sky.invoke("voice", automatic, trialId);
+  if (v !== version || !session) return;
+  voice = true;
+  rate = session.rate || 24000;
+  automaticStart = automatic;
+  show("listening");
+  if (!muted) await openMicrophone();
   if (v === version && session.capture) {
     try {
       await capture();
@@ -473,6 +553,8 @@ $("command").onsubmit = async (e) => {
   } else if (carryOn) carryOn.onclick();
   else if (lesson || prefs?.wayland || prefs?.voice === false) return;
   else if (voice) sky.send("stop");
+  // Enter alone doesn't turn a muted microphone on. Its button does.
+  else if (muted) return;
   else await beginVoice();
 };
 // A second press while voice is still connecting would open another
@@ -511,7 +593,8 @@ async function listenOnOpen() {
     prefs.oneWindow ||
     !prefs.onboarded ||
     !prefs.configured ||
-    !prefs.autoListen
+    !prefs.autoListen ||
+    muted
   )
     return;
   if (!["ready", "test"].includes(prefs.permissions.mic)) return;
@@ -563,6 +646,7 @@ closeReply.onclick = () => {
   sky.send("hide");
 };
 $("stop").onclick = () => sky.send("stop");
+$("mute").onclick = toggleMute;
 $("carry").onclick = () => sky.send("next", "carry");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
@@ -612,7 +696,19 @@ document.onkeydown = (e) => {
       stopListening();
       show("idle");
       input.focus();
-    } else if (!busy) beginVoice();
+    } else if (busy) return;
+    else if (muted) toggleMute();
+    else beginVoice();
+    return;
+  }
+  if (
+    e.key.toLowerCase() === "m" &&
+    (prefs?.platform === "darwin" ? e.metaKey : e.ctrlKey) &&
+    e.shiftKey &&
+    !e.altKey
+  ) {
+    e.preventDefault();
+    if (!e.repeat && !$("mute").hidden) toggleMute();
     return;
   }
   if (e.key !== "Escape") return typeInstead(e);
@@ -885,6 +981,10 @@ sky.on("ui", async (name, data) => {
       }
       refresh();
       break;
+    // From Pebble's menu.
+    case "muted":
+      setMuted(data);
+      break;
     case "listen":
       if (!voice) beginVoice(false, data);
       // Carry on can arrive before the first transcript, with the mic still on.
@@ -913,7 +1013,7 @@ sky.on("ui", async (name, data) => {
       break;
     }
     case "partial":
-      if (mode === "listening") {
+      if (mode === "listening" && !muted) {
         waiting = false;
         said = data;
         refresh();

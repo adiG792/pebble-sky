@@ -290,6 +290,29 @@ app
         ),
       );
 
+    // Where Pebble can leave out what the computer plays, it says so once to
+    // people who talk to it. Nothing is turned on without their yes.
+    const { canIgnoreSound, ignoreSound, voice, permissions } = await prefs();
+    assert.equal(ignoreSound, false);
+    if (canIgnoreSound && ["ready", "test"].includes(permissions.mic)) {
+      await run('sky.invoke("set", "voice", true)');
+      await check('mode === "idle"');
+      const reopen = () => {
+        bar.hide();
+        secondLaunch([], false);
+      };
+      reopen();
+      await check('$("sheet").dataset.kind === "offer" && !$("sheet").hidden');
+      await until(() => saved().ignoreSound === false, "the offer to be seen");
+      await run('$("sheet").querySelector("button").click()');
+      await check('$("sheet").hidden');
+      reopen();
+      await wait(300);
+      assert(await run('$("sheet").hidden'));
+      await run(`sky.invoke("set", "voice", ${voice})`);
+      console.log("Leaving out what the computer plays is offered once");
+    } else await run('sky.invoke("set", "ignoreSound", false)');
+
     // Test the app's own startup and preference changes. Calling dock.show()
     // here used to mask an invisible app.
     if (process.platform === "darwin") {
@@ -1643,8 +1666,8 @@ app
       voiceCalls++;
       await run(`(()=>{
         const source=new AudioContext()
-        const dest=source.createMediaStreamDestination()
-        navigator.mediaDevices.getUserMedia=async()=>dest.stream
+        navigator.mediaDevices.getUserMedia=async()=>
+          source.createMediaStreamDestination().stream
       })()`);
       return { capture: false, rate };
     });
@@ -1731,6 +1754,34 @@ app
     await check(
       '$("words").offsetWidth > 0 && innerWidth > 240 && $("stop").getBoundingClientRect().right <= innerWidth',
     );
+    // One press turns the microphone itself off, and the session goes on.
+    await run('window.track = stream.getAudioTracks()[0]; $("mute").click()');
+    await check(
+      'voice && muted && !stream && !context && window.track.readyState === "ended" && $("words").textContent === tr("Muted") && $("wave").hidden && $("stop").getBoundingClientRect().right <= innerWidth',
+    );
+    const muted = () =>
+      JSON.parse(
+        fs.readFileSync(
+          require("node:path").join(dir, "preferences.json"),
+          "utf8",
+        ),
+      ).muted;
+    await until(() => muted() === true, "muted to be saved");
+    await run('$("mute").click()');
+    await check('voice && audioReady && !muted && !$("wave").hidden');
+    await until(() => muted() === false, "unmuted to be saved");
+    // Stopping while muted leaves the crossed microphone in the empty bar.
+    // Opening it doesn't listen, and one press does.
+    await run('$("mute").click(); $("stop").click()');
+    await check('!voice && mode === "idle" && !$("mute").hidden');
+    const callsMuted = voiceCalls;
+    bar.webContents.send("ui", "opened");
+    await wait(300);
+    assert.equal(voiceCalls, callsMuted);
+    assert.equal(await run("!voice && !stream"), true);
+    await run('$("mute").click()');
+    await check('voice && audioReady && mode === "listening" && !muted');
+    console.log("Mute turns the microphone off and on, also between requests");
     const idle = "!voice && !stream && !context";
     await run('$("stop").click()');
     await check(idle);

@@ -16,7 +16,7 @@ const width = 250;
 
 // The entries that make sense right now, in the order people look for them:
 // what needs fixing, Stop, then everything else.
-function entries({ tr, busy, listening, fix, keys, settings }) {
+function entries({ tr, busy, listening, muted, fix, keys, settings }) {
   const list = [];
   if (fix) list.push({ ...fix, fix: true });
   if (busy) list.push({ id: "stop", label: tr("Stop") });
@@ -30,6 +30,12 @@ function entries({ tr, busy, listening, fix, keys, settings }) {
       listening
         ? { id: "stop", label: tr("Stop listening") }
         : { id: "listen", label: tr("Start listening") },
+    );
+  if (muted !== undefined)
+    list.push(
+      muted
+        ? { id: "unmute", label: tr("Unmute microphone") }
+        : { id: "mute", label: tr("Mute microphone") },
     );
   list.push({ line: true });
   if (settings)

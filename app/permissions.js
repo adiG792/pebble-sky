@@ -94,6 +94,12 @@ async function requestMicrophone(system, openSettings) {
     "Turn on Pebble in System Settings → Privacy & Security → Microphone. Then quit and reopen Pebble.",
   );
 }
+// Whether Chromium can leave out everything this computer plays, also other apps.
+function hearsPlayback(platform, version = process.getSystemVersion?.() ?? "") {
+  const [major, minor = 0, build = 0] = version.split(".").map(Number);
+  if (platform === "darwin") return major > 14 || (major === 14 && minor >= 2);
+  return platform === "win32" && major >= 10 && build >= 22000;
+}
 // macOS ties a permission to an app's ID and its signature. If another build
 // with the same ID was allowed before, System Settings shows Pebble switched
 // on, but macOS still refuses this one. Remove that old entry before asking.
@@ -101,6 +107,7 @@ const lists = {
   input: "Accessibility",
   screen: "ScreenCapture",
   mic: "Microphone",
+  sound: "AudioCapture",
 };
 class OldAccess {
   constructor(plist, run = execFile, read = readFileSync) {
@@ -131,4 +138,4 @@ class OldAccess {
     }
   }
 }
-module.exports = { permissions, requestMicrophone, OldAccess };
+module.exports = { permissions, requestMicrophone, hearsPlayback, OldAccess };

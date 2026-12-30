@@ -1767,3 +1767,22 @@ for (const looks of [20, 10])
     assert.equal(actions.length, looks);
     assert.deepEqual(errors, [longPause]);
   });
+
+test("muting tells the live services that nothing more follows", async (t) => {
+  for (const [provider, message] of [
+    ["gemini", { realtimeInput: { audioStreamEnd: true } }],
+    ["routerlive", { type: "input_audio_buffer.clear" }],
+  ]) {
+    const { bot, errors } = setup(t, provider);
+    const ws = await start(bot);
+    const before = ws.sent.length;
+    bot.forget();
+    assert.equal(ws.sent.length, before, "nothing was streamed yet");
+    bot.audio(Buffer.alloc(bot.direct ? 640 : 960));
+    await flush();
+    bot.forget();
+    assert.deepEqual(ws.sent.at(-1), message);
+    assert.equal(ws.readyState, 1);
+    assert.deepEqual(errors, []);
+  }
+});

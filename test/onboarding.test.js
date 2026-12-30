@@ -13,6 +13,7 @@ const {
 const {
   permissions,
   requestMicrophone,
+  hearsPlayback,
   OldAccess,
 } = require("../app/permissions");
 const { Visibility } = require("../app/visibility");
@@ -355,11 +356,29 @@ test("declining the native prompt does not bounce the user into Settings", async
 test("Mac builds explain the microphone and don't need an Apple certificate", () => {
   const { mac } = require("../package.json").build;
   assert.ok(mac.extendInfo.NSMicrophoneUsageDescription);
+  // Without it, macOS refuses the sound of other apps and never asks.
+  assert.match(mac.extendInfo.NSAudioCaptureUsageDescription, /never saved/);
   // "-" signs on the building computer. The hardened runtime would then need
   // an audio-input entitlement, and refuse the servers that ship beside the app.
   assert.equal(mac.identity, "-");
   assert.equal(mac.hardenedRuntime, false);
   assert.equal(mac.notarize, false);
+});
+
+test("leaving out what the computer plays is offered only where it works", () => {
+  for (const [platform, version, works] of [
+    ["darwin", "13.7.1", false],
+    ["darwin", "14.1.2", false],
+    ["darwin", "14.2", true],
+    ["darwin", "15.0", true],
+    ["darwin", "26.2.1", true],
+    ["win32", "10.0.19045", false],
+    ["win32", "10.0.22000", true],
+    ["win32", "10.0.26200", true],
+    ["linux", "6.8.0", false],
+    ["darwin", "", false],
+  ])
+    assert.equal(hearsPlayback(platform, version), works, version);
 });
 
 test("an old Mac permission is removed once, and only for this app", async () => {
@@ -382,11 +401,13 @@ test("an old Mac permission is removed once, and only for this app", async () =>
   assert.equal(await old.clear("input"), true);
   assert.equal(await old.clear("input"), false);
   assert.equal(await old.clear("screen"), true);
+  assert.equal(await old.clear("sound"), true);
   assert.equal(await old.clear("constructor"), false);
   const reset = ["/usr/bin/tccutil", "reset"];
   assert.deepEqual(calls, [
     [...reset, "Accessibility", "app.pebble.sky"],
     [...reset, "ScreenCapture", "app.pebble.sky"],
+    [...reset, "AudioCapture", "app.pebble.sky"],
   ]);
   // Without its own ID, it must not run at all. That would reset every app.
   calls.length = 0;

@@ -1221,6 +1221,32 @@ const korean = {
     "화면 사진 1장을 {service}에 보냈습니다.",
   "{count} pictures of your screen went to {service}.":
     "화면 사진 {count}장을 {service}에 보냈습니다.",
+
+  Muted: "음소거됨",
+  "Unmute microphone": "마이크 음소거 해제",
+  "Mute microphone": "마이크 음소거",
+  "Microphone muted": "마이크 음소거됨",
+  "Microphone on": "마이크 켜짐",
+  "Ignore what your Mac plays?": "Mac에서 재생되는 소리를 무시할까요?",
+  "Ignore what your PC plays?": "PC에서 재생되는 소리를 무시할까요?",
+  "Then a video or music isn’t taken for your voice. macOS asks you to allow it, because Pebble needs that sound to remove it. It’s never saved or sent.":
+    "그러면 동영상이나 음악을 사용자의 목소리로 잘못 알아듣지 않습니다. 재생되는 소리를 걸러내려면 그 소리가 필요하므로 macOS가 허용할지 묻습니다. 소리는 저장되거나 전송되지 않습니다.",
+  "Then a video or music isn’t taken for your voice. Pebble uses that sound only to remove it. It’s never saved or sent.":
+    "그러면 동영상이나 음악을 사용자의 목소리로 잘못 알아듣지 않습니다. Pebble는 재생되는 소리를 걸러내는 데에만 사용합니다. 소리는 저장되거나 전송되지 않습니다.",
+  "Pebble · Microphone muted": "Pebble · 마이크 음소거됨",
+  "Unmute the microphone first": "먼저 마이크 음소거를 해제하세요",
+  "Choose Allow if macOS asks": "macOS가 물으면 허용을 선택하세요",
+  "Pebble ignores what {computer} plays":
+    "Pebble가 {computer}에서 재생되는 소리를 무시합니다",
+  "Pebble hears you as before. Check your microphone and try again.":
+    "Pebble는 이전처럼 듣습니다. 마이크를 확인한 후 다시 시도하세요.",
+  "Pebble hears you as before. To change that, turn it on in System Settings → Privacy & Security → Screen & System Audio Recording.":
+    "Pebble는 이전처럼 듣습니다. 바꾸려면 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹음에서 켜세요.",
+  "Open Settings": "설정 열기",
+  "Ignore what {computer} plays": "{computer}에서 재생되는 소리 무시",
+  "macOS didn’t allow it": "macOS에서 허용되지 않았습니다",
+  "A video or music isn’t taken for your voice":
+    "동영상이나 음악을 사용자의 목소리로 잘못 알아듣지 않습니다",
 };
 
 const simplifiedChinese = {
@@ -2385,6 +2411,30 @@ const simplifiedChinese = {
     "1 张屏幕图片发送给了 {service}。",
   "{count} pictures of your screen went to {service}.":
     "{count} 张屏幕图片发送给了 {service}。",
+
+  Muted: "已静音",
+  "Unmute microphone": "取消麦克风静音",
+  "Mute microphone": "将麦克风静音",
+  "Microphone muted": "麦克风已静音",
+  "Microphone on": "麦克风已打开",
+  "Ignore what your Mac plays?": "忽略 Mac 播放的声音？",
+  "Ignore what your PC plays?": "忽略电脑播放的声音？",
+  "Then a video or music isn’t taken for your voice. macOS asks you to allow it, because Pebble needs that sound to remove it. It’s never saved or sent.":
+    "这样视频或音乐就不会被当成你的声音。macOS 会请你允许，因为 Pebble 需要用到这些声音才能将其去除。声音绝不会被保存或发送。",
+  "Then a video or music isn’t taken for your voice. Pebble uses that sound only to remove it. It’s never saved or sent.":
+    "这样视频或音乐就不会被当成你的声音。Pebble 仅用这些声音来将其去除。声音绝不会被保存或发送。",
+  "Pebble · Microphone muted": "Pebble · 麦克风已静音",
+  "Unmute the microphone first": "请先取消麦克风静音",
+  "Choose Allow if macOS asks": "如果 macOS 询问，请选择“允许”",
+  "Pebble ignores what {computer} plays": "Pebble 会忽略{computer}播放的声音",
+  "Pebble hears you as before. Check your microphone and try again.":
+    "Pebble 仍像以前一样听你说话。请检查麦克风，然后重试。",
+  "Pebble hears you as before. To change that, turn it on in System Settings → Privacy & Security → Screen & System Audio Recording.":
+    "Pebble 仍像以前一样听你说话。如需更改，请在“系统设置 → 隐私与安全性 → 录屏与系统录音”中启用。",
+  "Open Settings": "打开设置",
+  "Ignore what {computer} plays": "忽略{computer}播放的声音",
+  "macOS didn’t allow it": "macOS 未允许",
+  "A video or music isn’t taken for your voice": "视频或音乐不会被当成你的声音",
 };
 
 const traditionalChinese = {
@@ -3551,6 +3601,30 @@ const traditionalChinese = {
     "1 張螢幕圖片傳送給了 {service}。",
   "{count} pictures of your screen went to {service}.":
     "{count} 張螢幕圖片傳送給了 {service}。",
+
+  Muted: "已靜音",
+  "Unmute microphone": "取消麥克風靜音",
+  "Mute microphone": "將麥克風靜音",
+  "Microphone muted": "麥克風已靜音",
+  "Microphone on": "麥克風已開啟",
+  "Ignore what your Mac plays?": "忽略 Mac 播放的聲音？",
+  "Ignore what your PC plays?": "忽略電腦播放的聲音？",
+  "Then a video or music isn’t taken for your voice. macOS asks you to allow it, because Pebble needs that sound to remove it. It’s never saved or sent.":
+    "這樣影片或音樂就不會被當成你的聲音。macOS 會請你允許，因為 Pebble 需要用到這些聲音才能將其去除。聲音絕不會被儲存或傳送。",
+  "Then a video or music isn’t taken for your voice. Pebble uses that sound only to remove it. It’s never saved or sent.":
+    "這樣影片或音樂就不會被當成你的聲音。Pebble 只用這些聲音來將其去除。聲音絕不會被儲存或傳送。",
+  "Pebble · Microphone muted": "Pebble · 麥克風已靜音",
+  "Unmute the microphone first": "請先取消麥克風靜音",
+  "Choose Allow if macOS asks": "如果 macOS 詢問，請選擇「允許」",
+  "Pebble ignores what {computer} plays": "Pebble 會忽略{computer}播放的聲音",
+  "Pebble hears you as before. Check your microphone and try again.":
+    "Pebble 仍像以前一樣聽你說話。請檢查麥克風，然後重試。",
+  "Pebble hears you as before. To change that, turn it on in System Settings → Privacy & Security → Screen & System Audio Recording.":
+    "Pebble 仍像以前一樣聽你說話。如需更改，請在「系統設定 → 隱私權與安全性 → 螢幕與系統錄音」中開啟。",
+  "Open Settings": "開啟設定",
+  "Ignore what {computer} plays": "忽略{computer}播放的聲音",
+  "macOS didn’t allow it": "macOS 未允許",
+  "A video or music isn’t taken for your voice": "影片或音樂不會被當成你的聲音",
 };
 
 const translations = {

@@ -137,7 +137,12 @@ const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
 const { overlayArea } = require("./overlay-area");
 const { normalizeBaseUrl } = require("./gateway-url");
-const { permissions, requestMicrophone, OldAccess } = require("./permissions");
+const {
+  permissions,
+  requestMicrophone,
+  hearsPlayback,
+  OldAccess,
+} = require("./permissions");
 const { compact, BarBounds, trim, watchDisplays } = require("./bar-bounds");
 const {
   Visibility,
@@ -298,6 +303,7 @@ let bar,
   onDevice,
   live,
   voice = false,
+  muted = false, // The microphone is off, also while a voice session goes on.
   busy = false,
   epoch = 0,
   previous,
@@ -365,11 +371,16 @@ function bobFollows(name, data) {
     const state = ev.state ?? devices?.now.state;
     devices?.tell(deviceStates[state] ?? state, ev.bubble);
   };
-  if (name === "listening") bobSend({ state: "listening", bubble: "" });
+  const ears = muted ? "idle" : "listening";
+  if (name === "muted") {
+    // It only shows while Pebble would be listening.
+    if (voice && !busy)
+      bobSend({ state: ears, bubble: muted ? tr("Microphone muted") : "" });
+  } else if (name === "listening") bobSend({ state: ears, bubble: "" });
   else if (name === "partial") bobSend({ bubble: data || "" });
   else if (name === "busy") {
     // How it ended is already on its way when nothing is busy anymore.
-    if (data || voice) bobSend({ state: data ? "working" : "listening" });
+    if (data || voice) bobSend({ state: data ? "working" : ears });
     // It must not catch a click that Pebble makes below it.
     if (data && bobWin && !bobWin.isDestroyed())
       bobWin.setIgnoreMouseEvents(true, { forward: true });
@@ -888,12 +899,42 @@ function tellNews() {
       left: { label: tr("Change"), act: "settings", page: "ask" },
       right: { label: tr("OK"), act: "dismiss" },
     });
+  // Once, to people who talk to Pebble. It needs their yes, because macOS asks
+  // them for a permission.
+  if (
+    canIgnoreSound() &&
+    config.ignoreSound === undefined &&
+    config.voice !== false &&
+    ["ready", "test"].includes(permissionState().mic)
+  )
+    ui("offer", {
+      title: mac
+        ? tr("Ignore what your Mac plays?")
+        : tr("Ignore what your PC plays?"),
+      text: mac
+        ? tr(
+            "Then a video or music isn’t taken for your voice. macOS asks you to allow it, because Pebble needs that sound to remove it. It’s never saved or sent.",
+          )
+        : tr(
+            "Then a video or music isn’t taken for your voice. Pebble uses that sound only to remove it. It’s never saved or sent.",
+          ),
+      seen: "sound:no",
+      left: { label: tr("Not now"), act: "dismiss" },
+      right: { label: tr("Turn on"), act: "sound" },
+    });
 }
 function write(next) {
   // A full disk or a power cut must not cost anyone their keys or approvals.
   saveFile(configPath, JSON.stringify(next));
   config = next;
 }
+// Chromium can take out everything the computer plays from macOS 14.2 and
+// Windows 11 on.
+const canIgnoreSound = () => !waylandOnly && hearsPlayback(process.platform);
+// Until Pebble quits, after macOS said no.
+let soundRefused = false;
+const ignoresSound = () =>
+  canIgnoreSound() && config.ignoreSound === true && !soundRefused;
 // The text of a setting's window never decides more than that setting.
 function change(name, value) {
   if (manyScreens && !windowOnly.active && name === "workScreen") {
@@ -909,6 +950,7 @@ function change(name, value) {
     throw Error("Turn on Voice first.");
   const showedOnly = reviewMode() === "show";
   write(next);
+  if (name === "ignoreSound") soundRefused = false;
   if (name === "keepRecord") record.setKeep(value);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "show") applyPresence();
@@ -920,6 +962,7 @@ function change(name, value) {
       "speed",
       "localVoice",
       "voice",
+      "ignoreSound",
       "shareControls",
       "oneWindow",
       "checkResult",
@@ -984,6 +1027,12 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    // The bar only needs this when it starts. After that, it says so itself.
+    muted,
+    // Whether the sound of other apps can be left out here, and whether it is.
+    canIgnoreSound: canIgnoreSound(),
+    ignoreSound: ignoresSound(),
+    soundRefused,
     // Pebble stays quiet until the person clicks Bob or the microphone, unless
     // they choose otherwise.
     autoListen: listensOnOpen(config, {
@@ -1110,6 +1159,7 @@ handle("setup", async (action, value) => {
     return setup.showHelper(value);
   if (action === "listen") {
     if (!whisperLanguage(config.language)) throw Error("Typing only.");
+    setMuted(false);
     return setup.startTrial(
       (signal) => (hearsAtHome() ? undefined : ready("whisper", fetch, signal)),
       (trialId) => {
@@ -1387,6 +1437,12 @@ handle("permissions", async (action) => {
       cleared && permissionState().mic === "allow" ? null : openMicrophone,
     ).catch(() => {});
   if (action === "mic" && windows) openMicrophone();
+  // An entry from an earlier build can keep macOS from asking.
+  if (action === "sound" && mac) await oldAccess?.clear("sound");
+  if (action === "soundSettings" && mac)
+    shell.openExternal(
+      "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+    );
   if (action === "help" && linux)
     shell.openExternal("https://wiki.archlinux.org/title/XDG_Desktop_Portal");
   return permissionState();
@@ -1507,6 +1563,7 @@ function presenceState() {
     keys: labels(shortcut),
     busy: busy || reviewing(),
     listening: waylandOnly || config.voice === false ? undefined : voice,
+    muted: waylandOnly || config.voice === false ? undefined : muted,
     settings: !waylandOnly,
     text: tr("Ready"),
   };
@@ -1518,12 +1575,18 @@ function presenceState() {
     Object.assign(state, { kind: "warn", text: tr("Waiting for you") });
   else if (busy)
     Object.assign(state, { kind: "busy", text: doingNow || tr("Working") });
-  else if (voice) Object.assign(state, { kind: "busy", text: tr("Listening") });
+  else if (voice)
+    Object.assign(
+      state,
+      muted
+        ? { kind: "warn", text: tr("Microphone muted") }
+        : { kind: "busy", text: tr("Listening") },
+    );
   else if (!config.onboarded)
     off("Setup isn’t finished", tr("Finish setup"), "setup");
   else if (config.voice !== false && ["settings", "restricted"].includes(mic)) {
     off("Microphone is off", tr("Turn on microphone"), "mic");
-    state.listening = undefined;
+    state.listening = state.muted = undefined;
   } else if (mac && (input !== "ready" || screen !== "ready"))
     off("Some access is off", tr("Turn on access"), "access");
   return state;
@@ -1548,12 +1611,16 @@ function choose(id) {
   if (id === "setup") return open();
   if (id === "access") return setup.open("access");
   if (id === "mic") return openMicrophone();
+  if (id === "mute" || id === "unmute") return setMuted(id === "mute");
   if (id === "show") return open();
   // Settings has boxes to type in, such as for a key. While Pebble listens,
   // the bar would give the keyboard back to another app at the first sound.
   if (id === "settings" && voice) stop();
   show({ listen: false });
-  if (id === "listen") ui("listen");
+  if (id === "listen") {
+    setMuted(false);
+    ui("listen");
+  }
   if (id === "settings") ui("open", "main");
 }
 // Opening the bar starts listening. Coming back to one that was only out of
@@ -2065,6 +2132,7 @@ function stop(message = "") {
   record.end("stopped");
 }
 function listeningTip() {
+  if (muted) return tr("Pebble · Microphone muted");
   return liveModels[provider()] || provider() === "minicpm"
     ? tr("Pebble · Sharing screen and microphone")
     : tr("Pebble · Listening");
@@ -3744,11 +3812,44 @@ ipcMain.on("hide", () => {
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice) return;
+  if (!voice || muted) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else live?.audio(bytes);
 });
+// The bar has already turned the microphone off, or is about to turn it on.
+ipcMain.on("mute", (event, on) => {
+  if (fromBar(event) && typeof on === "boolean" && !waylandOnly)
+    setMuted(on, true);
+});
+// Muted stays muted until the person at this computer says otherwise, also
+// after a restart. Bob and devices only open the bar then.
+function setMuted(on, told = false) {
+  if (muted === on) return;
+  muted = on;
+  if (on) forgetHalf();
+  if (told) bobFollows("muted", on);
+  else ui("muted", on);
+  presence?.setToolTip(
+    voice ? listeningTip() : busy ? tr("Pebble · Working") : "Pebble",
+  );
+  try {
+    write({ ...config, muted: on });
+  } catch {
+    // A full disk must never keep the microphone on.
+  }
+}
+// What was only half said when the microphone went off isn't a request. What
+// Pebble was already told to do goes on.
+function forgetHalf() {
+  answer?.forget();
+  if (!voice || !live) return;
+  if (!hearing) return live.forget?.();
+  ahead = null;
+  live.interrupt();
+  live.forget?.();
+  finish("", "missed");
+}
 ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   if (event.sender !== bar?.webContents) return;
   // A delayed trial request must never open a regular voice session.
@@ -4324,6 +4425,11 @@ ipcMain.on("next", (event, act) => {
   if (event.sender !== bar?.webContents || typeof act !== "string") return;
   if (waylandOnly) return;
   if (act === "asks:seen") return write({ ...config, asksLess: true });
+  if (act === "sound:no") return write({ ...config, ignoreSound: false });
+  if (act === "sound:refused") {
+    soundRefused = true;
+    return refreshSettings();
+  }
   if (act === "practice" || act === "practice:last") {
     if (
       event.senderFrame === bar.webContents.mainFrame &&
@@ -4615,6 +4721,7 @@ else
         path.join(app.getPath("userData"), "record.json"),
         !!config.keepRecord,
       );
+    muted = config.muted === true;
     if (mac)
       for (const folder of [
         "/Applications",
@@ -4802,7 +4909,7 @@ else
           stop();
           hideBar();
         } else if (!waylandOnly && !config.onboarded) open();
-        else choose(config.voice === false ? "show" : "listen");
+        else choose(config.voice === false || muted ? "show" : "listen");
       });
       bobWin.on("closed", () => {
         bobWin = null;
@@ -4825,7 +4932,7 @@ else
         listen: () => {
           if (busy || voice || reviewing() || setup?.active) return;
           if (config.onboarded)
-            choose(config.voice === false ? "show" : "listen");
+            choose(config.voice === false || muted ? "show" : "listen");
         },
         stop: () => stop(),
         ask: askFromAfar,

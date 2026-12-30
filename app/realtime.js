@@ -159,6 +159,12 @@ class Live {
       audio: Buffer.from(bytes).toString("base64"),
     });
   }
+  // The microphone went off. OpenAI forgets what was half said. It only notices
+  // the end of speech in later sound, so a little silence follows.
+  forget() {
+    this.send("input_audio_buffer.clear");
+    this.audio(Buffer.alloc(24000 * 2 * 0.6));
+  }
   interrupt() {
     this.invoke = null;
     this.generation++;

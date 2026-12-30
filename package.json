@@ -63,6 +63,7 @@
       ],
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Pebble listens while voice control is active.",
+        "NSAudioCaptureUsageDescription": "Pebble removes what your Mac plays from the microphone, so a video isn’t taken for your voice. That sound is never saved or sent.",
         "NSLocalNetworkUsageDescription": "Pebble Sky talks to your Raspberry Pi, your own server and your devices at home."
       },
       "files": [

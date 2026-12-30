@@ -131,6 +131,10 @@ class MiniCPM {
         this.capturing = false;
       });
   }
+  // The microphone went off in the middle of a second.
+  forget() {
+    this.parts = [];
+  }
   async send(samples) {
     const frame = await this.frame(true);
     if (!this.connected) return;

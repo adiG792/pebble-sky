@@ -18,6 +18,9 @@
 #bar.listening {
   border-color: rgba(52, 211, 153, 0.45);
 }
+#bar.muted {
+  border-color: rgba(251, 113, 133, 0.5);
+}
 #command {
   align-items: center;
   display: flex;

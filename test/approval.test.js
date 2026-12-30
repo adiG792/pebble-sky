@@ -535,6 +535,31 @@ test("speech from before the question is never an answer to it", async () => {
   assert.equal(clips, 1);
 });
 
+test("a word cut off by muting is no answer", async () => {
+  const answers = [];
+  let clips = 0;
+  const heard = new Answer({
+    rate: 16000,
+    words: { yes: "Allow", no: "Cancel" },
+    answer: (yes) => answers.push(yes),
+    transcribe: async () => (clips++, "Allow"),
+  });
+  const say = (loud, quiet) => {
+    for (let i = 0; i < loud; i++) heard.audio(block(6000));
+    for (let i = 0; i < quiet; i++) heard.audio(block(0));
+  };
+  say(0, 8);
+  say(12, 0);
+  heard.forget();
+  say(0, 30);
+  await new Promise(setImmediate);
+  assert.equal(clips, 0);
+  say(12, 30);
+  await new Promise(setImmediate);
+  assert.deepEqual(answers, [true]);
+  heard.close();
+});
+
 test("the question shows the same level as the bar before and during an answer", async () => {
   const levels = [];
   const answers = [];

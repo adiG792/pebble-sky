@@ -150,6 +150,87 @@ function hearing() {
     )
   );
 }
+// Whether sound arrives and keeps coming.
+async function delivers(track) {
+  const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(resolve, 25000, { done: true });
+  });
+  try {
+    for (let first; ;) {
+      const { value, done } = await Promise.race([reader.read(), late]);
+      if (done) return false;
+      value.close();
+      first ??= performance.now();
+      if (performance.now() - first > 700) return true;
+    }
+  } finally {
+    clearTimeout(timer);
+    reader.cancel().catch(() => {});
+  }
+}
+// Use the microphone that way for a moment. That's what makes macOS ask. It
+// doesn't tell the answer: without a yes, the microphone just ends.
+async function trySound() {
+  const start = performance.now();
+  for (;;) {
+    const began = performance.now();
+    const mic = await listenWith({ exact: "all" }).catch(() => null);
+    if (!mic) return "failed";
+    const works = await delivers(mic.getAudioTracks()[0]);
+    mic.getTracks().forEach((t) => t.stop());
+    if (works) return "";
+    const now = performance.now();
+    // Nobody can read the question and say no that fast.
+    if (now - began < 1500) return began === start ? "refused" : "declined";
+    // The microphone also ends when the question stays open for 15 seconds.
+    if (now - began < 10000 || now - start > 45000) return "declined";
+  }
+}
+let tryingSound = false;
+async function turnOnSound() {
+  if (tryingSound) return;
+  if (muted)
+    return finish({ kind: "note", text: tr("Unmute the microphone first") });
+  tryingSound = true;
+  const mac = prefs.platform === "darwin";
+  stopListening();
+  try {
+    if (mac) {
+      finish({ kind: "note", text: tr("Choose Allow if macOS asks") });
+      if (prefs.permissions.mic !== "ready")
+        await sky.invoke("permissions", "askMic");
+    }
+    let result = await trySound();
+    // An answer from before, maybe about an earlier build. Ask once more.
+    if (mac && result === "refused") {
+      await sky.invoke("permissions", "sound");
+      result = await trySound();
+    }
+    if (!result) {
+      await set("ignoreSound", true);
+      return finish({
+        kind: "note",
+        text: tr("Pebble ignores what {computer} plays", { computer: here() }),
+      });
+    }
+    notice({
+      title: tr("That didn’t work"),
+      text: tr(
+        result === "failed" || !mac
+          ? "Pebble hears you as before. Check your microphone and try again."
+          : "Pebble hears you as before. To change that, turn it on in System Settings → Privacy & Security → Screen & System Audio Recording.",
+      ),
+      left: mac && { label: tr("Open Settings"), act: "soundSettings" },
+      right: { label: tr("OK"), act: "dismiss" },
+    });
+  } catch (error) {
+    fail(error);
+  } finally {
+    tryingSound = false;
+  }
+}
 const connect = async (connection, model) => {
   const saved = await sky.invoke("connect", { connection, model });
   if (saved) applyPrefs(saved);
@@ -467,6 +548,18 @@ const pages = {
           attempt((on) => set("autoListen", on)),
         ),
       hearing(),
+      prefs.voice &&
+        prefs.canIgnoreSound &&
+        toggles(
+          tr("Ignore what {computer} plays", { computer: here() }),
+          tr(
+            prefs.soundRefused
+              ? "macOS didn’t allow it"
+              : "A video or music isn’t taken for your voice",
+          ),
+          prefs.ignoreSound,
+          attempt((on) => (on ? turnOnSound() : set("ignoreSound", false))),
+        ),
     ];
   },
   language() {
@@ -1156,6 +1249,8 @@ function settingsBack() {
 // Draw the open page again when something changed, but keep the place, what
 // is being typed and the focused control.
 function applyPrefs(next) {
+  // Later, the bar and the menu say so themselves.
+  if (!prefs) muted = !!next.muted;
   prefs = next;
   input.lang = prefs.language === "auto" ? "" : prefs.language;
   refresh();

@@ -553,3 +553,23 @@ test("Realtime pauses after as many looks as were chosen", async () => {
   assert.equal(acted.length, 10);
   client.close();
 });
+
+test("muting makes OpenAI Realtime forget half a sentence without ending voice", async () => {
+  const { client, ws, done, errors } = setup();
+  ws.open();
+  client.audio(Buffer.alloc(960, 7));
+  ws.emit("message", '{"type":"input_audio_buffer.speech_started"}');
+  await tick();
+  client.interrupt();
+  client.forget();
+  assert.equal(ws.sent.at(-2).type, "input_audio_buffer.clear");
+  // Only silence follows, so the service can tell that the speech has ended.
+  const silence = Buffer.from(ws.sent.at(-1).audio, "base64");
+  assert(silence.length >= 24000 && silence.every((byte) => byte === 0));
+  const before = ws.sent.length;
+  ws.emit("message", '{"type":"input_audio_buffer.committed"}');
+  await tick();
+  assert.equal(ws.sent.length, before, "no request may follow");
+  assert.deepEqual([done, errors, ws.readyState], [[], [], 1]);
+  client.close();
+});

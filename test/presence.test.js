@@ -35,6 +35,16 @@ test("the menu offers what makes sense now, and always a way out", () => {
   ]);
 });
 
+test("the menu mutes the microphone and says how to undo it", () => {
+  const muting = (muted, state) =>
+    ids({ muted, ...state }).filter((id) => /mute/.test(id));
+  assert.deepEqual(muting(false), ["mute"]);
+  assert.deepEqual(muting(true), ["unmute"]);
+  assert.deepEqual(muting(true, { busy: true }), ["unmute"]);
+  // Without voice there's nothing to mute.
+  assert.deepEqual(muting(undefined), []);
+});
+
 test("the menu page can only pick something it was offered", () => {
   const chosen = [];
   const menu = {

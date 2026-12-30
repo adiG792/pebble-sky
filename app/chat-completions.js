@@ -141,6 +141,10 @@ class ChatCompletions {
     if (this.closed) return;
     this.speech.push(data);
   }
+  // The microphone went off. What was only half said is no request.
+  forget() {
+    this.speech.reset();
+  }
   async ask(text, audio, pending) {
     if (this.closed) return;
     this.turn?.abort();

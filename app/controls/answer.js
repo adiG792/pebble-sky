@@ -62,6 +62,11 @@ class Answer {
     }
     this.speech.push(data);
   }
+  // The microphone went off in the middle of it.
+  forget() {
+    this.speech.reset();
+    this.quiet = 0;
+  }
   close() {
     this.controller.abort();
     this.speech.reset();

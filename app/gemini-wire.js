@@ -83,6 +83,7 @@ function google(key, model, preferences, tool = baseTool) {
     audio: (data) => ({
       realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data } },
     }),
+    pause: { realtimeInput: { audioStreamEnd: true } },
     image: (data) => ({
       realtimeInput: { video: { mimeType: "image/jpeg", data } },
     }),
@@ -156,6 +157,7 @@ function router(key, model, preferences, tool = baseTool) {
       },
     }),
     audio: (audio) => ({ type: "input_audio_buffer.append", audio }),
+    pause: { type: "input_audio_buffer.clear" },
     image: (data) =>
       message({
         type: "input_image",

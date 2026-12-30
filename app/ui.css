@@ -155,6 +155,11 @@ button svg {
   background: var(--color-primary);
   color: var(--color-on-light);
 }
+/* The crossed microphone says it too, so it isn't only the color. */
+.rnd.muted {
+  background: var(--color-stop);
+  color: var(--color-on-light);
+}
 
 /* Status circle. The shape carries the meaning, not only the color. */
 .st {

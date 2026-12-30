@@ -1140,3 +1140,23 @@ test("a pending local task survives a learned hum until the Stop fixture starts"
   assert.deepEqual(actions, []);
   client.close();
 });
+
+test("words cut off by muting never become a command", async () => {
+  for (const Client of [LocalVision, CustomGateway]) {
+    const { client, input, signals, actions, errors } = setup(
+      Client,
+      async () => "Scroll down.",
+    );
+    client.forget();
+    input(70);
+    await tick();
+    assert.equal(signals.length, 0);
+    input(10, true);
+    input(70);
+    await tick();
+    assert.equal(signals.length, 1);
+    assert.deepEqual(errors, []);
+    assert.equal(actions.length, 1);
+    client.close();
+  }
+});

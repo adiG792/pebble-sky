@@ -202,6 +202,10 @@ class LocalVision {
     if (this.closed) return;
     this.speech.push(bytes);
   }
+  // The microphone went off. What was only half said is no request.
+  forget() {
+    this.speech.reset();
+  }
   async complete(messages, point, signal, options = {}) {
     const { textOnly = false, schema = strict(this) } = options;
     const { studio, here } = this;

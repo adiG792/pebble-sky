@@ -326,6 +326,13 @@ class Gemini {
       if (this.loud >= 4) this.barge();
     }
   }
+  // The microphone went off. The service can't forget what was half said, so
+  // start a new conversation then. Otherwise only tell it that nothing follows.
+  forget() {
+    this.loud = 0;
+    if (this.speaking && !this.turn) this.interrupt();
+    else if (this.streaming) this.send(this.wire.pause);
+  }
   begin() {
     this.turn?.controller.abort();
     const turn = (this.turn = {
