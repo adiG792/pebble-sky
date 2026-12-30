@@ -203,6 +203,16 @@ function checkCompactBounds(bar) {
   );
 }
 
+// The keyboard's microphone key can't be pressed here, so hold on to what
+// answers it. Only a Mac has one.
+const { MicKey } = require("../app/mic-key");
+let micKey;
+MicKey.prototype.set = ((set) =>
+  function (on) {
+    micKey = this;
+    this.wanted = on;
+    return set.call(this, on);
+  })(MicKey.prototype.set);
 require("../app/main");
 assert.equal(process.env.PEBBLE_SKY_CUSTOM_API_KEY, undefined);
 app
@@ -312,6 +322,37 @@ app
       await run(`sky.invoke("set", "voice", ${voice})`);
       console.log("Leaving out what the computer plays is offered once");
     } else await run('sky.invoke("set", "ignoreSound", false)');
+    assert.equal(!!micKey, process.platform === "darwin");
+    if (micKey) {
+      await run('sky.invoke("set", "voice", true)');
+      assert.equal(micKey.wanted, true);
+      await check('mode === "idle" && $("sheet").hidden');
+      // The first press says what the key does now and how to get it back.
+      bar.hide();
+      micKey.press();
+      await check('muted && $("sheet").dataset.kind === "offer"');
+      assert(bar.isVisible());
+      await until(() => saved().muted && saved().micKeyTold, "the first press");
+      await run('$("sheet").querySelectorAll("button")[1].click()');
+      // Later ones leave everything else alone.
+      bar.hide();
+      micKey.press();
+      await check('!muted && $("sheet").hidden');
+      assert(!bar.isVisible());
+      await until(() => saved().muted === false, "the second press");
+      // Whoever wants Dictation gets the key back at once.
+      await run('sky.invoke("set", "micKey", false)');
+      assert.equal(micKey.wanted, false);
+      micKey.press();
+      await wait(100);
+      assert.equal(await run("muted"), false);
+      await run('sky.invoke("set", "micKey", true)');
+      assert.equal(micKey.wanted, true);
+      await run(`sky.invoke("set", "voice", ${voice})`);
+      assert.equal(micKey.wanted, voice);
+      bar.show();
+      console.log("The keyboard's microphone key mutes and unmutes");
+    }
 
     // Test the app's own startup and preference changes. Calling dock.show()
     // here used to mask an invisible app.

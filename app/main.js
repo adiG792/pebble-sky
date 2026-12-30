@@ -136,6 +136,7 @@ const { Devices } = require("./devices");
 const { Setup } = require("./setup-window");
 const { Presence } = require("./presence");
 const { overlayArea } = require("./overlay-area");
+const { MicKey } = require("./mic-key");
 const { normalizeBaseUrl } = require("./gateway-url");
 const {
   permissions,
@@ -373,9 +374,10 @@ function bobFollows(name, data) {
   };
   const ears = muted ? "idle" : "listening";
   if (name === "muted") {
-    // It only shows while Pebble would be listening.
     if (voice && !busy)
       bobSend({ state: ears, bubble: muted ? tr("Microphone muted") : "" });
+    // Otherwise a few words will do. The bar may not even be open.
+    else toBob({ bubble: tr(muted ? "Microphone muted" : "Microphone on") });
   } else if (name === "listening") bobSend({ state: ears, bubble: "" });
   else if (name === "partial") bobSend({ bubble: data || "" });
   else if (name === "busy") {
@@ -796,7 +798,7 @@ const guard = new Guard({
     return allowed && { clicks: +clicked, strokes: pressed };
   },
   clicks: () => driver.clicks?.(),
-  strokes: () => driver.strokes?.(),
+  strokes: () => typed(),
   inFront: frontNow,
   reviewMode,
   patchMatches,
@@ -899,6 +901,7 @@ function tellNews() {
       left: { label: tr("Change"), act: "settings", page: "ask" },
       right: { label: tr("OK"), act: "dismiss" },
     });
+  if (config.micKeyUsed && !config.micKeyTold) return tellMicKey();
   // Once, to people who talk to Pebble. It needs their yes, because macOS asks
   // them for a permission.
   if (
@@ -922,6 +925,42 @@ function tellNews() {
       left: { label: tr("Not now"), act: "dismiss" },
       right: { label: tr("Turn on"), act: "sound" },
     });
+}
+// The microphone key of the Mac's keyboard mutes Pebble while Pebble runs. It
+// starts Dictation otherwise, so the first press says how to get that back.
+const canUseMicKey = mac && !waylandOnly;
+let micKey;
+const usesMicKey = () =>
+  canUseMicKey && config.voice !== false && config.micKey !== false;
+function applyMicKey() {
+  if (canUseMicKey) micKey ??= new MicKey({ press: pressedMicKey });
+  micKey?.set(usesMicKey() && !!config.onboarded);
+}
+function pressedMicKey() {
+  if (!usesMicKey()) return;
+  setMuted(!muted);
+  if (config.micKeyTold) return;
+  if (!config.micKeyUsed)
+    try {
+      write({ ...config, micKeyUsed: true });
+    } catch {
+      // It says so again after the next press.
+    }
+  if (busy || voice || setup?.active) return;
+  // The keyboard stays with the app they're in.
+  if (!bar.isVisible()) bar.showInactive();
+  tellMicKey();
+}
+function tellMicKey() {
+  ui("offer", {
+    title: tr("The microphone key mutes Pebble"),
+    text: tr(
+      "Press it again to unmute. It starts Dictation as before when you quit Pebble, or if you’d rather keep it for that.",
+    ),
+    seen: "micKey:told",
+    left: { label: tr("Keep Dictation"), act: "micKey:off" },
+    right: { label: tr("OK"), act: "dismiss" },
+  });
 }
 function write(next) {
   // A full disk or a power cut must not cost anyone their keys or approvals.
@@ -1033,6 +1072,8 @@ function settings() {
     canIgnoreSound: canIgnoreSound(),
     ignoreSound: ignoresSound(),
     soundRefused,
+    canUseMicKey,
+    micKey: usesMicKey(),
     // Pebble stays quiet until the person clicks Bob or the microphone, unless
     // they choose otherwise.
     autoListen: listensOnOpen(config, {
@@ -1064,6 +1105,7 @@ function hearsDirectly() {
 }
 function refreshSettings() {
   if (waylandOnly) return;
+  applyMicKey();
   const data = settings();
   ui("prefs", data);
   setup?.send("prefs", data);
@@ -2246,10 +2288,15 @@ async function pointerRests(check) {
   }
 }
 let monitor, voiceStrokes;
+// The person's keys so far. Muting with the microphone key isn't typing, so
+// Pebble goes on with its work.
+const typed = () => {
+  const strokes = driver.strokes?.();
+  return strokes && micKey ? strokes - micKey.taken : strokes;
+};
 // A whole keystroke can fit between two timer ticks. Only compare counts
 // while the model is working, never across our own keys or an approval.
-const typedDuringVoice = () =>
-  voiceStrokes != null && driver.strokes() !== voiceStrokes;
+const typedDuringVoice = () => voiceStrokes != null && typed() !== voiceStrokes;
 function disarm() {
   clearInterval(monitor);
   monitor = null;
@@ -2261,7 +2308,7 @@ function arm() {
   disarm();
   if (voice && ownPointer) {
     countInput();
-    voiceStrokes = driver.strokes?.();
+    voiceStrokes = typed();
   }
   let reading = false;
   const id = (monitor = setInterval(
@@ -4428,6 +4475,11 @@ ipcMain.on("next", (event, act) => {
   if (event.sender !== bar?.webContents || typeof act !== "string") return;
   if (waylandOnly) return;
   if (act === "asks:seen") return write({ ...config, asksLess: true });
+  if (act === "micKey:told") return write({ ...config, micKeyTold: true });
+  if (act === "micKey:off") {
+    setMuted(false);
+    return void change("micKey", false);
+  }
   if (act === "sound:no") return write({ ...config, ignoreSound: false });
   if (act === "sound:refused") {
     soundRefused = true;
@@ -4634,6 +4686,7 @@ function windowFor(file, options) {
 }
 function cleanup() {
   clearThinkingBar();
+  micKey?.close();
   pebbleBridge?.stop();
   pebbleBridge = null;
   devices?.close();
@@ -4864,6 +4917,7 @@ else
       });
     presence = new Presence({ state: presenceState, choose, tr });
     applyPresence();
+    applyMicKey();
     if (mac) {
       try {
         app.dock?.setIcon(path.join(__dirname, "../assets/icon.png"));

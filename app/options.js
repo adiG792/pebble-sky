@@ -11,6 +11,7 @@ const options = {
   autoListen: flag,
   localVoice: flag,
   ignoreSound: flag,
+  micKey: flag,
   slow: flag,
   pace: (value) => ["deliberate", "balanced", "fast"].includes(value),
   shareControls: flag,

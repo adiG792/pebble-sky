@@ -549,6 +549,18 @@ const pages = {
         ),
       hearing(),
       prefs.voice &&
+        prefs.canUseMicKey &&
+        toggles(
+          tr("Microphone key mutes Pebble"),
+          tr(
+            prefs.micKey
+              ? "The key above the digits, while Pebble runs"
+              : "The key starts Dictation",
+          ),
+          prefs.micKey,
+          attempt((on) => set("micKey", on)),
+        ),
+      prefs.voice &&
         prefs.canIgnoreSound &&
         toggles(
           tr("Ignore what {computer} plays", { computer: here() }),

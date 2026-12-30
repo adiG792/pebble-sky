@@ -7,8 +7,11 @@ happens on their computer and for those who want to change it.
 
 1. **You ask.** By voice, in the bar, or with a [device](devices.md). Speech turns
    into text on your computer, unless you chose a live model.
-   While it's muted, the microphone itself is off. If you turn that on, Chromium takes
-   what the computer plays out of the sound before anything listens to it.
+   While it's muted, the microphone itself is off. In Settings, you can have
+   Chromium take what the computer plays out of the sound before anything listens to it.
+   The microphone key of a Mac arrives through an event tap. It looks only at the
+   number of each key, keeps this one, and is gone as soon as Pebble quits or crashes.
+   (`app/mic-key.js`)
 2. **Pebble does what it can by itself.** “Scroll down”, “Open Calculator” or “Click
    Save” run right away. No AI is asked and no picture leaves the computer.
    (`app/commands.js`, `app/reflex.js`)

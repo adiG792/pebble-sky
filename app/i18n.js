@@ -1247,6 +1247,14 @@ const korean = {
   "macOS didn’t allow it": "macOS에서 허용되지 않았습니다",
   "A video or music isn’t taken for your voice":
     "동영상이나 음악을 사용자의 목소리로 잘못 알아듣지 않습니다",
+  "The microphone key mutes Pebble": "마이크 키로 Pebble를 음소거합니다",
+  "Press it again to unmute. It starts Dictation as before when you quit Pebble, or if you’d rather keep it for that.":
+    "다시 누르면 음소거가 해제됩니다. Pebble를 종료하거나 이 키를 받아쓰기용으로 두면 전처럼 받아쓰기가 시작됩니다.",
+  "Keep Dictation": "받아쓰기 유지",
+  "Microphone key mutes Pebble": "마이크 키로 Pebble 음소거",
+  "The key above the digits, while Pebble runs":
+    "숫자 키 위에 있는 키, Pebble가 실행 중일 때",
+  "The key starts Dictation": "이 키로 받아쓰기가 시작됩니다",
 };
 
 const simplifiedChinese = {
@@ -2435,6 +2443,14 @@ const simplifiedChinese = {
   "Ignore what {computer} plays": "忽略{computer}播放的声音",
   "macOS didn’t allow it": "macOS 未允许",
   "A video or music isn’t taken for your voice": "视频或音乐不会被当成你的声音",
+  "The microphone key mutes Pebble": "麦克风键可将 Pebble 静音",
+  "Press it again to unmute. It starts Dictation as before when you quit Pebble, or if you’d rather keep it for that.":
+    "再按一次即可取消静音。退出 Pebble 后，或者你想把此键留给听写时，它会像以前一样启动听写。",
+  "Keep Dictation": "保留听写",
+  "Microphone key mutes Pebble": "用麦克风键将 Pebble 静音",
+  "The key above the digits, while Pebble runs":
+    "数字键上方的按键，在 Pebble 运行时有效",
+  "The key starts Dictation": "此键会启动听写",
 };
 
 const traditionalChinese = {
@@ -3625,6 +3641,14 @@ const traditionalChinese = {
   "Ignore what {computer} plays": "忽略{computer}播放的聲音",
   "macOS didn’t allow it": "macOS 未允許",
   "A video or music isn’t taken for your voice": "影片或音樂不會被當成你的聲音",
+  "The microphone key mutes Pebble": "麥克風鍵可將 Pebble 靜音",
+  "Press it again to unmute. It starts Dictation as before when you quit Pebble, or if you’d rather keep it for that.":
+    "再按一次即可取消靜音。結束 Pebble 後，或者你想把此鍵留給聽寫時，它會像以前一樣啟動聽寫。",
+  "Keep Dictation": "保留聽寫",
+  "Microphone key mutes Pebble": "用麥克風鍵將 Pebble 靜音",
+  "The key above the digits, while Pebble runs":
+    "數字鍵上方的按鍵，在 Pebble 執行時有效",
+  "The key starts Dictation": "此鍵會啟動聽寫",
 };
 
 const translations = {

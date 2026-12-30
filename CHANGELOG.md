@@ -2,6 +2,10 @@
 
 ## 0.11.2
 
+- **The microphone key of a Mac's keyboard mutes Pebble** while Pebble runs, in any
+  app. Pebble goes on with what it's doing. The key starts Dictation again when you
+  quit Pebble, or if you turn this off in Settings › Voice. It needs no new
+  permission.
 - **Your Mac remembers what you allowed.** Every update used to make macOS forget the
   microphone, the screen, and clicking and typing. From now on all versions carry the
   same signature, so what you allow stays. **This update asks for all of it one last
@@ -15,8 +19,9 @@
 - **Marks sit where they belong on a Mac.** Boxes and labels were too low by the
   height of the menu bar. Clicks were always in the right place.
 - **Mute.** One press on the microphone in the bar turns it off, and one more turns
-  it on again. ⇧⌘M or Ctrl+Shift+M in the bar and Pebble's menu do the same. What
-  Pebble is working on goes on, and it stays muted until you change it.
+  it on again. ⇧⌘M or Ctrl+Shift+M in the bar and Pebble's menu do the same. It
+  stays muted until you change it. A press on the bar while Pebble works also pauses
+  the request, like any click there.
 - **It can ignore what your computer plays,** so a video or music isn't taken for
   your voice. Pebble offers it once, and it's in Settings › Voice. It needs macOS
   14.2 or Windows 11. macOS asks you to allow it, and the sound is never saved or
